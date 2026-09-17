@@ -1,8 +1,8 @@
 import { AutoMap } from '@automapper/classes';
 import { ApiProperty } from '@nestjs/swagger';
 import { BaseResponseDto } from 'src/app/base.dto';
-import { PaymentMethod } from './payment.constants';
-import { IsEnum, IsNotEmpty, ValidateIf } from 'class-validator';
+import { PaymentMethod, PointPaymentType } from './payment.constants';
+import { IsEnum, IsNotEmpty, IsOptional, ValidateIf } from 'class-validator';
 import { CREDIT_CARD_TRANSACTION_ID_REQUIRED } from './payment.validation';
 import { INVALID_ORDER_SLUG } from 'src/order/order.validation';
 import { Optional } from '@nestjs/common';
@@ -46,6 +46,18 @@ export class CreatePaymentDto {
   })
   @Optional()
   qrToken?: string;
+
+  @AutoMap()
+  @ApiProperty({
+    required: false,
+    example: 'self',
+    enum: PointPaymentType,
+    description:
+      'Only for point payment. self (default): pay with order owner balance. qr: generate a point payment QR for any customer to scan and pay.',
+  })
+  @IsOptional()
+  @IsEnum(PointPaymentType)
+  pointPaymentType?: string;
 }
 
 export class GetSpecificPaymentRequestDto {

@@ -21,6 +21,7 @@ import {
   PaymentAction,
   PaymentMethod,
   PaymentStatus,
+  PointPaymentType,
 } from './payment.constants';
 import {
   ACBResponseDto,
@@ -263,6 +264,12 @@ export class PaymentService {
       );
     }
 
+    // Current payment may be paid by point payment QR while order is still
+    // pending (job not run yet): abort before creating a new payment
+    await this.qrPaymentService.validatePaymentNotPaidByPointPaymentQr(
+      order.payment,
+    );
+
     if (order.voucher) {
       const isVoucherTimeValid = await this.voucherUtils.isVoucherTimeValid(
         order.voucher,
@@ -345,6 +352,13 @@ export class PaymentService {
           payment = await this.bankTransferStrategy.process(order);
           break;
         case PaymentMethod.POINT:
+          if (createPaymentDto.pointPaymentType === PointPaymentType.QR) {
+            // Generate a QR for any customer to scan and pay with their points
+            this.validateExistingPointPaymentQr(order, context);
+            payment = await this.qrPaymentService.createPointPaymentQr(order);
+            break;
+          }
+          // Pay with owner balance (throws INSUFFICIENT_BALANCE)
           payment = await this.pointStategy.process(order);
           break;
         default:
@@ -391,6 +405,14 @@ export class PaymentService {
           payment = await this.cashStrategy.process(order);
           break;
         case PaymentMethod.POINT: {
+          if (createPaymentDto.pointPaymentType === PointPaymentType.QR) {
+            // Point payment QR flow: generate a QR so any customer can scan
+            // it and pay this order with their own points.
+            this.validateExistingPointPaymentQr(order, context);
+            payment = await this.qrPaymentService.createPointPaymentQr(order);
+            break;
+          }
+
           if (createPaymentDto.qrToken) {
             // QR scan flow: delegate QR authentication to QrPaymentService.
             // QrPaymentService.verify only checks token / idempotency / owner /
@@ -480,8 +502,10 @@ export class PaymentService {
 
     if (
       payment.paymentMethod === PaymentMethod.CASH ||
-      payment.paymentMethod === PaymentMethod.POINT ||
-      payment.paymentMethod === PaymentMethod.CREDIT_CARD
+      payment.paymentMethod === PaymentMethod.CREDIT_CARD ||
+      // Point payment via QR stays pending until a customer scans and pays
+      (payment.paymentMethod === PaymentMethod.POINT &&
+        payment.statusCode === PaymentStatus.COMPLETED)
     ) {
       // Update order status
       this.eventEmitter.emit(PaymentAction.PAYMENT_PAID, { orderId: order.id });
@@ -499,6 +523,26 @@ export class PaymentService {
     }
 
     return this.mapper.map(payment, Payment, PaymentResponseDto);
+  }
+
+  /**
+   * Point payment QR is static (stored in DB like bank transfer QR).
+   * Do not generate a new one while the current QR of the order is still payable.
+   */
+  private validateExistingPointPaymentQr(order: Order, context: string) {
+    if (
+      order.payment?.paymentMethod === PaymentMethod.POINT &&
+      order.payment?.statusCode === PaymentStatus.PENDING &&
+      order.payment?.qrCode &&
+      order.subtotal === order.payment.amount
+    ) {
+      this.logger.warn(
+        `Order ${order.slug} already has a point payment QR`,
+        null,
+        context,
+      );
+      throw new PaymentException(PaymentValidation.ORDER_ALREADY_HAS_PAYMENT);
+    }
   }
 
   async initiatePublic(

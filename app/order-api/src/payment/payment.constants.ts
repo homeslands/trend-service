@@ -13,6 +13,14 @@ export const PaymentStatus = {
   CANCELLED: 'cancelled',
 };
 
+// Option when paying by point (xu)
+export const PointPaymentType = {
+  // Pay with order owner's balance
+  SELF: 'self',
+  // Generate a QR for any customer to scan and pay with their balance
+  QR: 'qr',
+};
+
 export const PaymentAction = {
   PAYMENT_PAID: 'payment.paid',
   CARD_ORDER_PAYMENT_PAID: 'card-order-payment.paid',
