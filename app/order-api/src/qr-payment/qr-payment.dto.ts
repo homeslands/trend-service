@@ -18,6 +18,35 @@ export class PointPaymentQrDataRequestDto {
   qrData: string;
 }
 
+export class PointPaymentQrPayerResponseDto {
+  @ApiProperty()
+  slug: string;
+
+  @ApiProperty()
+  phonenumber: string;
+
+  @ApiProperty({ required: false })
+  firstName?: string;
+
+  @ApiProperty({ required: false })
+  lastName?: string;
+}
+
+/**
+ * Point payment QR info attached to a payment of an order,
+ * so clients know who scanned the QR and paid the order.
+ */
+export class PointPaymentQrInfoResponseDto {
+  @ApiProperty({ enum: PointPaymentQrStatus })
+  status: string;
+
+  @ApiProperty({ required: false })
+  paidAt?: Date;
+
+  @ApiProperty({ required: false, type: PointPaymentQrPayerResponseDto })
+  paidBy?: PointPaymentQrPayerResponseDto;
+}
+
 export class PointPaymentQrResponseDto {
   @ApiProperty()
   slug: string;

@@ -64,6 +64,7 @@ import {
 } from 'src/printer/printer.constants';
 import { PrinterJobResponseDto } from 'src/printer/printer.dto';
 import { PrinterProducer } from 'src/printer/printer.producer';
+import { QrPaymentService } from 'src/qr-payment/qr-payment.service';
 import { AccumulatedPointService } from 'src/accumulated-point/accumulated-point.service';
 import { GoogleMapConnectorClient } from 'src/google-map/google-map-connector.client';
 import { BranchException } from 'src/branch/branch.exception';
@@ -119,6 +120,7 @@ export class OrderService {
     private readonly notificationUtils: NotificationUtils,
     private readonly printerProducer: PrinterProducer,
     private readonly sharedUserServiceClient: SharedUserServiceClient,
+    private readonly qrPaymentService: QrPaymentService,
   ) {}
 
   async getMaxDistanceDelivery(branchSlug: string): Promise<number> {
@@ -1848,6 +1850,13 @@ export class OrderService {
     );
     // const orderItems = this.getOrderItemsStatuses(orderDto);
     // orderDto.orderItems = orderItems;
+
+    // Point payment may be paid by another customer through a point payment QR
+    if (orderDto.payment?.paymentMethod === PaymentMethod.POINT) {
+      orderDto.payment.pointPaymentQr =
+        await this.qrPaymentService.getPointPaymentQrInfo(order.payment.id);
+    }
+
     return orderDto;
   }
 

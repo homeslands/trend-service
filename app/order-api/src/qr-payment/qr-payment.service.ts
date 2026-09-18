@@ -38,7 +38,10 @@ import { BranchException } from 'src/branch/branch.exception';
 import { BranchValidation } from 'src/branch/branch.validation';
 import { PointPaymentQr } from './entity/point-payment-qr.entity';
 import { PointPaymentQrStatus } from './qr-payment.constants';
-import { PointPaymentQrResponseDto } from './qr-payment.dto';
+import {
+  PointPaymentQrInfoResponseDto,
+  PointPaymentQrResponseDto,
+} from './qr-payment.dto';
 import { QrCodeService } from 'src/qr-code/qr-code.service';
 import {
   buildPointPaymentQrPayload,
@@ -488,6 +491,37 @@ export class QrPaymentService {
     );
 
     return this.toPointPaymentQrResponse(pointPaymentQr);
+  }
+
+  /**
+   * Point payment QR info of a payment (status, who paid and when), so order
+   * responses can show the payer of a point payment made through a QR.
+   * Returns null when the payment was not made through a point payment QR.
+   */
+  async getPointPaymentQrInfo(
+    paymentId: string,
+  ): Promise<PointPaymentQrInfoResponseDto | null> {
+    const pointPaymentQr = await this.dataSource
+      .getRepository(PointPaymentQr)
+      .findOne({
+        where: { payment: { id: paymentId ?? IsNull() } },
+        relations: { paidBy: true },
+      });
+    if (!pointPaymentQr) return null;
+
+    const paidBy = pointPaymentQr.paidBy;
+    return {
+      status: pointPaymentQr.status,
+      paidAt: pointPaymentQr.paidAt,
+      paidBy: paidBy
+        ? {
+            slug: paidBy.slug,
+            phonenumber: paidBy.phonenumber,
+            firstName: paidBy.firstName,
+            lastName: paidBy.lastName,
+          }
+        : undefined,
+    };
   }
 
   /**
