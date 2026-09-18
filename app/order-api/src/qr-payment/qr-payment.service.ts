@@ -34,6 +34,8 @@ import {
   PaymentStatus,
 } from 'src/payment/payment.constants';
 import { OrderStatus } from 'src/order/order.constants';
+import { BranchException } from 'src/branch/branch.exception';
+import { BranchValidation } from 'src/branch/branch.validation';
 import { PointPaymentQr } from './entity/point-payment-qr.entity';
 import { PointPaymentQrStatus } from './qr-payment.constants';
 import { PointPaymentQrResponseDto } from './qr-payment.dto';
@@ -227,10 +229,13 @@ export class QrPaymentService {
 
     const code = randomBytes(32).toString('hex');
 
+    // Branch is part of QR data, so it must be known before creating the QR
+    if (!order.branch?.slug) {
+      this.logger.warn(`Branch of order ${order.slug} not found`, context);
+      throw new BranchException(BranchValidation.BRANCH_NOT_FOUND);
+    }
+
     try {
-      if (!order.branch?.slug) {
-        throw new Error(`Branch of order ${order.slug} not found`);
-      }
       const qrData = buildPointPaymentQrPayload({
         code,
         amount: order.subtotal,
