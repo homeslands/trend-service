@@ -4,6 +4,11 @@ import { Logger } from '@nestjs/common';
 // logger du phong. KHONG dung chung mot instance: Logger cua Nest khi da bind
 // context thi in tham so thu hai thanh MOT DONG MESSAGE RIENG, lam mat context.
 // Vi vay moi context mot instance rieng, va goi khong kem tham so context.
+// Nguong coi la cham. Vuot nguong thi ghi o muc `log` (luon hien) de con
+// quan sat duoc toc do that ma khong phai bat LOG_LEVEL=debug; duoi nguong
+// thi chi ghi o muc `debug`. Doi bang LOG_SLOW_MS.
+const SLOW_MS = Number(process.env.LOG_SLOW_MS ?? 1000);
+
 const fallbackLoggers = new Map<string, Logger>();
 function fallbackFor(context: string): Logger {
   let logger = fallbackLoggers.get(context);
@@ -59,6 +64,20 @@ export function LogMethod(): MethodDecorator {
         own?.debug
           ? own.debug(message, context)
           : fallbackFor(context).debug(message);
+      // Ket thuc: cham thi `log` (luon hien), nhanh thi `debug` (mac dinh tat).
+      const done = () => {
+        const elapsed = Date.now() - startedAt;
+        if (elapsed >= SLOW_MS) {
+          const message = `SLOW ${elapsed}ms`;
+          if (own?.log) {
+            own.log(message, context);
+          } else {
+            fallbackFor(context).log(message);
+          }
+        } else {
+          debug(`END in ${elapsed}ms`);
+        }
+      };
       const fail = (error: any) => {
         const message = `FAILED after ${Date.now() - startedAt}ms: ${
           error?.message ?? error
@@ -84,7 +103,7 @@ export function LogMethod(): MethodDecorator {
       if (result && typeof result.then === 'function') {
         return result.then(
           (value: any) => {
-            debug(`END in ${Date.now() - startedAt}ms`);
+            done();
             return value;
           },
           (error: any) => {
@@ -94,9 +113,18 @@ export function LogMethod(): MethodDecorator {
         );
       }
 
-      debug(`END in ${Date.now() - startedAt}ms`);
+      done();
       return result;
     };
+
+    // Giu lai TEN HAM. Gan ham vo danh vao member expression thi JS khong suy
+    // ra ten, nen `descriptor.value.name` thanh chuoi rong. Rat nhieu method
+    // trong repo dung `${Lop.name}.${this.method.name}` de dung context cho
+    // log thu cong - mat ten la context tut thanh "[ProductAnalysisService.]".
+    Object.defineProperty(descriptor.value, 'name', {
+      value: String(propertyKey),
+      configurable: true,
+    });
 
     // Chuyen metadata cua decorator da gan truoc do sang ban boc, phong truong
     // hop thu tu decorator khac du tinh (@Cron luu metadata tren function).

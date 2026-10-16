@@ -9,6 +9,10 @@ import {
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import { Observable, tap } from 'rxjs';
 
+// Cung nguong voi LogMethod. Request vuot nguong duoc ghi o muc `log` kem
+// route va handler, de thay endpoint nao cham ma khong phai bat debug.
+const SLOW_MS = Number(process.env.LOG_SLOW_MS ?? 1000);
+
 /**
  * Gan context vao moi loi thoat ra tu controller.
  *
@@ -35,7 +39,10 @@ export class ErrorContextInterceptor implements NestInterceptor {
     @Inject(WINSTON_MODULE_NEST_PROVIDER) private readonly logger: Logger,
   ) {}
 
-  intercept(executionContext: ExecutionContext, next: CallHandler): Observable<any> {
+  intercept(
+    executionContext: ExecutionContext,
+    next: CallHandler,
+  ): Observable<any> {
     if (executionContext.getType() !== 'http') return next.handle();
 
     const request = executionContext.switchToHttp().getRequest();
@@ -44,13 +51,22 @@ export class ErrorContextInterceptor implements NestInterceptor {
     }`;
     const startedAt = Date.now();
 
+    const describe = () =>
+      `${request?.method} ${request?.originalUrl ?? request?.url}`;
+
     return next.handle().pipe(
       tap({
+        next: () => {
+          const elapsed = Date.now() - startedAt;
+          if (elapsed >= SLOW_MS) {
+            this.logger.log(`SLOW ${describe()} ${elapsed}ms`, context);
+          }
+        },
         error: (error) => {
           this.logger.error(
-            `FAILED ${request?.method} ${
-              request?.originalUrl ?? request?.url
-            } after ${Date.now() - startedAt}ms: ${error?.message ?? error}`,
+            `FAILED ${describe()} after ${Date.now() - startedAt}ms: ${
+              error?.message ?? error
+            }`,
             error?.stack,
             context,
           );
