@@ -13,7 +13,7 @@ services:
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "secure_password", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -80,9 +80,6 @@ services:
       # Session
       SESSION_SECRET: ${SESSION_SECRET}
 
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
-      CARD_ORDER_PAYMENT_TIMEOUT: ${CARD_ORDER_PAYMENT_TIMEOUT}
-
       # ZaloOA
       ZALO_OA_API_KEY: ${ZALO_OA_API_KEY}
       ZALO_OA_SECRET_KEY: ${ZALO_OA_SECRET_KEY}
@@ -91,6 +88,9 @@ services:
       # Google Maps
       GOOGLE_MAP_API_URL: ${GOOGLE_MAP_API_URL}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY}
+
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+      CARD_ORDER_PAYMENT_TIMEOUT: ${CARD_ORDER_PAYMENT_TIMEOUT}
 
       # Firebase
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
