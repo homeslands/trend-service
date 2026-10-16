@@ -74,3 +74,25 @@ export const getUniquePhoneNumber = (): string => {
 
   return `0${timestamp}${count}`;
 };
+
+/**
+ * Gan san mot handler rejection cho tung promise trong mang.
+ *
+ * `.map(async ...)` khoi chay cac promise NGAY LAP TUC, nhung `Promise.all`
+ * tuong ung thuong chi duoc await rat lau sau do - trong code nay co cho cach
+ * nhau 84-89 dong, di qua ca `createQueryRunner()` va `startTransaction()`.
+ * Promise nao reject trong khoang trong do khong co ai nhan, thanh unhandled
+ * rejection, va Node ket thuc process voi exit 1. Day la nguyen nhan 5/5
+ * container order-api chet tren cloud ngay 12/10/2026: mot `findOne` tra
+ * `read ECONNRESET` khi pool con socket da bi IPVS xoa state.
+ *
+ * Gan `.catch` vao tung promise la du de khong con promise mo coi. `Promise.all`
+ * phia sau VAN reject y nhu cu, nen luong xu ly loi hien co khong thay doi -
+ * chi khac la loi di vao try/catch thay vi ha ca process.
+ */
+export function guardOrphanRejections<T>(promises: Promise<T>[]): Promise<T>[] {
+  promises.forEach((promise) => {
+    void promise.catch(() => undefined);
+  });
+  return promises;
+}
