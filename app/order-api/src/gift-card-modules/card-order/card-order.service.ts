@@ -83,8 +83,10 @@ const fullNameOf = (identity: SharedUserLookupResponse): string =>
 
 /** Ten + SDT chep vao cot snapshot cua don the / nguoi nhan (buoc 5.3). */
 type IdentitySnapshot = { name: string; phone: string };
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 
 @Injectable()
+@LogAllMethods()
 export class CardOrderService {
   constructor(
     @InjectRepository(CardOrder)

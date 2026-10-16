@@ -68,8 +68,10 @@ import { PrinterUtils } from 'src/printer/printer.utils';
 import { QrPaymentService } from 'src/qr-payment/qr-payment.service';
 import { User } from 'src/user/user.entity';
 import { isDefaultCustomer } from 'src/user/user.constant';
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 
 @Injectable()
+@LogAllMethods()
 export class PaymentService {
   constructor(
     @InjectRepository(Payment)

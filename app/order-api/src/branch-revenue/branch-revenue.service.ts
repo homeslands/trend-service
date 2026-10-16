@@ -52,8 +52,10 @@ import { Queue } from 'bullmq';
 import { DistributeLockJobKey, QueueRegisterKey } from 'src/app/app.constants';
 import { InjectQueue } from '@nestjs/bullmq';
 import Redlock from 'redlock';
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 
 @Injectable()
+@LogAllMethods()
 export class BranchRevenueService {
   constructor(
     @InjectRepository(BranchRevenue)

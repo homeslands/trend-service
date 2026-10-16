@@ -88,7 +88,9 @@ import { orderRef } from 'src/shared/constants/service-ref.constant';
 import { PaymentMethod } from 'src/payment/payment.constants';
 import { SharedUserServiceClient } from 'src/external-services/shared-user-service/shared-user-service.client';
 import { mergeOrderOwnerIdentity } from './order-owner-identity';
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 @Injectable()
+@LogAllMethods()
 export class OrderService {
   constructor(
     @InjectRepository(Order)

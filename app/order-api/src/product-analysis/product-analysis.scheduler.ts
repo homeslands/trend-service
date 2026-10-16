@@ -26,6 +26,7 @@ import { DistributeLockJobKey, QueueRegisterKey } from 'src/app/app.constants';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import Redlock from 'redlock';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class ProductAnalysisScheduler {
@@ -146,6 +147,7 @@ export class ProductAnalysisScheduler {
   }
 
   @Cron(CronExpression.EVERY_DAY_AT_1AM)
+  @LogMethod()
   async refreshProductAnalysis() {
     const context = `${ProductAnalysisScheduler.name}.${this.refreshProductAnalysis.name}`;
 

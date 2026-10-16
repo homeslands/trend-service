@@ -40,8 +40,10 @@ import { Queue } from 'bullmq';
 import Redlock from 'redlock';
 import ExcelJS from 'exceljs';
 import { FileService } from 'src/file/file.service';
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 
 @Injectable()
+@LogAllMethods()
 export class ProductAnalysisService {
   constructor(
     @InjectRepository(ProductAnalysis)

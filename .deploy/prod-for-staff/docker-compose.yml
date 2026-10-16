@@ -33,6 +33,9 @@ services:
       NODE_ENV: ${NODE_ENV}
       PORT: ${PORT}
       VERSION: ${VERSION}
+      # 'info' giu nguyen hanh vi cu. Dat 'debug' de bat BEGIN/END cua
+      # LogMethod khi can truy vet; nho rang log se nhieu hon han.
+      LOG_LEVEL: ${LOG_LEVEL:-info}
 
       # Database
       DATABASE_USERNAME: ${DATABASE_USERNAME}

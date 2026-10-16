@@ -16,6 +16,7 @@ import {
   SYNC_USERS_FAST_GRID_WINDOW_MINUTES,
   SYNC_USERS_WIDE_GRID_WINDOW_HOURS,
 } from './user.constant';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class UserScheduler {
@@ -33,6 +34,7 @@ export class UserScheduler {
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
+  @LogMethod()
   async updateUserRole() {
     const context = `${UserScheduler.name}.${this.updateUserRole.name}`;
     this.logger.log(`Update user role`, context);

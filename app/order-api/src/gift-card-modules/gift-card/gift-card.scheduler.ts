@@ -9,6 +9,7 @@ import { TransactionManagerService } from 'src/db/transaction-manager.service';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { GiftCardStatus } from './gift-card.enum';
 import _ from 'lodash';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class GiftCardScheduler {
@@ -27,6 +28,7 @@ export class GiftCardScheduler {
 
   // @Cron(CronExpression.EVERY_2_HOURS)
   @Cron(CronExpression.EVERY_30_SECONDS)
+  @LogMethod()
   async handleExpiration() {
     const context = `${GiftCardScheduler.name}.${this.handleExpiration.name}`;
     const gcs = await this.gcRepository.find({

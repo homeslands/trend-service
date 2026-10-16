@@ -16,6 +16,7 @@ import { RevenueValidation } from './revenue.validation';
 import * as _ from 'lodash';
 import { TransactionManagerService } from 'src/db/transaction-manager.service';
 import { RevenueService } from './revenue.service';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class RevenueScheduler {
@@ -172,6 +173,7 @@ export class RevenueScheduler {
   }
 
   @Cron(CronExpression.EVERY_DAY_AT_1AM)
+  @LogMethod()
   async refreshRevenueAnyWhen() {
     const context = `${RevenueScheduler.name}.${this.refreshRevenueAnyWhen.name}`;
 
