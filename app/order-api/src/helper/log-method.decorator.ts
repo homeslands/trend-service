@@ -63,9 +63,11 @@ export function LogMethod(): MethodDecorator {
         const message = `FAILED after ${Date.now() - startedAt}ms: ${
           error?.message ?? error
         }`;
-        own?.error
-          ? own.error(message, error?.stack, context)
-          : fallbackFor(context).error(message, error?.stack);
+        if (own?.error) {
+          own.error(message, error?.stack, context);
+        } else {
+          fallbackFor(context).error(message, error?.stack);
+        }
       };
 
       debug('BEGIN');
