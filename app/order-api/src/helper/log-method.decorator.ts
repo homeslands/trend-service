@@ -9,6 +9,12 @@ import { Logger } from '@nestjs/common';
 // thi chi ghi o muc `debug`. Doi bang LOG_SLOW_MS.
 const SLOW_MS = Number(process.env.LOG_SLOW_MS ?? 1000);
 
+// LOG_SLOW_MS=0 nghia la ghi lai MOI lan goi o muc `log`, ca BEGIN lan END.
+// Can thiet vi dong SLOW chi duoc ghi khi method KET THUC: mot method treo 40
+// phut se im lang suot 40 phut do. BEGIN khong co END di kem la dau hieu duy
+// nhat cua mot method dang treo.
+const TRACE_ALL = SLOW_MS <= 0;
+
 const fallbackLoggers = new Map<string, Logger>();
 function fallbackFor(context: string): Logger {
   let logger = fallbackLoggers.get(context);
@@ -64,16 +70,20 @@ export function LogMethod(): MethodDecorator {
         own?.debug
           ? own.debug(message, context)
           : fallbackFor(context).debug(message);
+      const info = (message: string) => {
+        if (own?.log) {
+          own.log(message, context);
+        } else {
+          fallbackFor(context).log(message);
+        }
+      };
       // Ket thuc: cham thi `log` (luon hien), nhanh thi `debug` (mac dinh tat).
       const done = () => {
         const elapsed = Date.now() - startedAt;
-        if (elapsed >= SLOW_MS) {
-          const message = `SLOW ${elapsed}ms`;
-          if (own?.log) {
-            own.log(message, context);
-          } else {
-            fallbackFor(context).log(message);
-          }
+        if (TRACE_ALL) {
+          info(`END in ${elapsed}ms`);
+        } else if (elapsed >= SLOW_MS) {
+          info(`SLOW ${elapsed}ms`);
         } else {
           debug(`END in ${elapsed}ms`);
         }
@@ -89,7 +99,11 @@ export function LogMethod(): MethodDecorator {
         }
       };
 
-      debug('BEGIN');
+      if (TRACE_ALL) {
+        info('BEGIN');
+      } else {
+        debug('BEGIN');
+      }
 
       let result: any;
       try {

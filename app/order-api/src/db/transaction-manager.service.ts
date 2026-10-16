@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, QueryRunner } from 'typeorm';
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 
 @Injectable()
+@LogAllMethods()
 export class TransactionManagerService {
   constructor(private readonly dataSource: DataSource) {}
 
