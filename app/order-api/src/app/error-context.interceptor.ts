@@ -59,7 +59,7 @@ export class ErrorContextInterceptor implements NestInterceptor {
         next: () => {
           const elapsed = Date.now() - startedAt;
           if (elapsed >= SLOW_MS) {
-            this.logger.log(`SLOW ${describe()} ${elapsed}ms`, context);
+            this.logger.warn(`SLOW ${describe()} ${elapsed}ms`, context);
           }
         },
         error: (error) => {

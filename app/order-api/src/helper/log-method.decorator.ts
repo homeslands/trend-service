@@ -77,13 +77,23 @@ export function LogMethod(): MethodDecorator {
           fallbackFor(context).log(message);
         }
       };
+      // Cham thi ghi o muc `warn` cho no mau vang, noi bat giua bien log xanh
+      // cua cac dong nghiep vu. `warn` van hien o muc `info` nen khong can bat
+      // them gi.
+      const warn = (message: string) => {
+        if (own?.warn) {
+          own.warn(message, context);
+        } else {
+          fallbackFor(context).warn(message);
+        }
+      };
       // Ket thuc: cham thi `log` (luon hien), nhanh thi `debug` (mac dinh tat).
       const done = () => {
         const elapsed = Date.now() - startedAt;
         if (TRACE_ALL) {
           info(`END in ${elapsed}ms`);
         } else if (elapsed >= SLOW_MS) {
-          info(`SLOW ${elapsed}ms`);
+          warn(`SLOW ${elapsed}ms`);
         } else {
           debug(`END in ${elapsed}ms`);
         }
