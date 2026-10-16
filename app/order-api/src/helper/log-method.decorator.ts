@@ -1,6 +1,18 @@
 import { Logger } from '@nestjs/common';
 
-const fallbackLogger = new Logger('LogMethod');
+// Lop khong co `this.logger` (vi du TransactionManagerService) phai dung
+// logger du phong. KHONG dung chung mot instance: Logger cua Nest khi da bind
+// context thi in tham so thu hai thanh MOT DONG MESSAGE RIENG, lam mat context.
+// Vi vay moi context mot instance rieng, va goi khong kem tham so context.
+const fallbackLoggers = new Map<string, Logger>();
+function fallbackFor(context: string): Logger {
+  let logger = fallbackLoggers.get(context);
+  if (!logger) {
+    logger = new Logger(context);
+    fallbackLoggers.set(context, logger);
+  }
+  return logger;
+}
 
 /**
  * Ghi log vao/ra cua mot method kem context `[TenLop.tenMethod]`.
@@ -38,17 +50,25 @@ export function LogMethod(): MethodDecorator {
     )}`;
 
     descriptor.value = function (...args: any[]) {
-      const logger: any = (this as any)?.logger ?? fallbackLogger;
+      const own: any = (this as any)?.logger;
       const startedAt = Date.now();
+
+      // Logger cua lop nhan context o tham so cuoi; logger du phong da bind
+      // san context nen goi khong kem.
+      const debug = (message: string) =>
+        own?.debug
+          ? own.debug(message, context)
+          : fallbackFor(context).debug(message);
       const fail = (error: any) => {
-        logger.error?.(
-          `FAILED after ${Date.now() - startedAt}ms: ${error?.message ?? error}`,
-          error?.stack,
-          context,
-        );
+        const message = `FAILED after ${Date.now() - startedAt}ms: ${
+          error?.message ?? error
+        }`;
+        own?.error
+          ? own.error(message, error?.stack, context)
+          : fallbackFor(context).error(message, error?.stack);
       };
 
-      logger.debug?.('BEGIN', context);
+      debug('BEGIN');
 
       let result: any;
       try {
@@ -62,7 +82,7 @@ export function LogMethod(): MethodDecorator {
       if (result && typeof result.then === 'function') {
         return result.then(
           (value: any) => {
-            logger.debug?.(`END in ${Date.now() - startedAt}ms`, context);
+            debug(`END in ${Date.now() - startedAt}ms`);
             return value;
           },
           (error: any) => {
@@ -72,7 +92,7 @@ export function LogMethod(): MethodDecorator {
         );
       }
 
-      logger.debug?.(`END in ${Date.now() - startedAt}ms`, context);
+      debug(`END in ${Date.now() - startedAt}ms`);
       return result;
     };
 
