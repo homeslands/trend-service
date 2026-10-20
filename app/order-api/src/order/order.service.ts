@@ -1649,7 +1649,23 @@ export class OrderService {
       findOptionsWhere.createdAt = Between(options.startDate, options.endDate);
     }
 
+    // `findAndCount` voi 13 quan he, trong do ba la tap hop long nhau:
+    // orderItems, chefOrders va voucher.voucherProducts. Chien luoc mac dinh
+    // `join` gop tat ca vao mot SELECT va cac tap hop nhan nhau - mot don 20
+    // mon, 5 chef order, voucher gan 50 san pham la 5.000 dong cho MOT don,
+    // nen trang 10 don thanh 50.000 dong de tra ve 10 ban ghi. Cau COUNT cua
+    // findAndCount cung mang nguyen bo join do.
+    //
+    // Ngay 19/10 man hinh tong quan goi endpoint nay moi 5-12 giay. Moi lan
+    // mat 2,6 giay roi cham dan, den khi 20 cau cung `executing` mot luc, moi
+    // cau giu mot ket noi pool suot 28 phut. Pool can, moi request treo, nhung
+    // tien trinh van song nen healthcheck tinh van xanh va Swarm khong thay
+    // replica nao ca.
+    //
+    // OrderUtils.getOrder va getBulkOrders cung gap dung van de nay, nhung call
+    // site nay goi thang orderRepository nen phai dat rieng o day.
     const findManyOptions: FindManyOptions<Order> = {
+      relationLoadStrategy: 'query',
       where: findOptionsWhere,
       relations: {
         owner: true,
@@ -1820,7 +1836,10 @@ export class OrderService {
   async getOrderBySlug(slug: string): Promise<OrderResponseDto> {
     const context = `${OrderService.name}.${this.getOrderBySlug.name}`;
     // const order = await this.orderUtils.getOrder({ where: { slug } });
+    // Cung van de nhu getAllOrders: 13 quan he long nhau bi `join` nhan voi
+    // nhau. Call site nay cung goi thang orderRepository nen phai dat rieng.
     const order = await this.orderRepository.findOne({
+      relationLoadStrategy: 'query',
       where: { slug },
       relations: {
         payment: true,
@@ -1842,6 +1861,16 @@ export class OrderService {
         deliveryTo: true,
       },
     });
+    // orderUtils.getOrder nem ORDER_NOT_FOUND khi khong tim thay; doi sang
+    // findOne truc tiep thi mat phep kiem do. order null -> mapper tra ve null
+    // -> `orderDto.payment?.` van no, vi `?.` bao ve `payment` chu khong bao ve
+    // chinh `orderDto`. Ket qua la 500 thay vi 404, ma client coi 500 la loi
+    // tam thoi nen thu lai theo cap so nhan: ngay 19/10 mot slug duoc goi lai
+    // 5 lan trong 38 giay, va bon don khac nhau cung nhu vay trong 20 phut.
+    if (!order) {
+      throw new OrderException(OrderValidation.ORDER_NOT_FOUND);
+    }
+
     const orderDto = this.mapper.map(order, Order, OrderResponseDto);
     await mergeOrderOwnerIdentity(
       [order],
