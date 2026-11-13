@@ -166,7 +166,12 @@ export class PrinterEventUtils {
     const staffs = await this.userRepository.find({
       where: {
         role: {
-          name: In([RoleEnum.Staff, RoleEnum.Chef, RoleEnum.Manager]),
+          name: In([
+            RoleEnum.Staff,
+            RoleEnum.Waiter,
+            RoleEnum.Chef,
+            RoleEnum.Manager,
+          ]),
         },
         branch: {
           id: order.branch?.id,
@@ -253,7 +258,12 @@ export class PrinterEventUtils {
     const staffs = await this.userRepository.find({
       where: {
         role: {
-          name: In([RoleEnum.Staff, RoleEnum.Chef, RoleEnum.Manager]),
+          name: In([
+            RoleEnum.Staff,
+            RoleEnum.Waiter,
+            RoleEnum.Chef,
+            RoleEnum.Manager,
+          ]),
         },
         branch: {
           id: order.branch?.id,
@@ -341,7 +351,12 @@ export class PrinterEventUtils {
     const staffs = await this.userRepository.find({
       where: {
         role: {
-          name: In([RoleEnum.Staff, RoleEnum.Chef, RoleEnum.Manager]),
+          name: In([
+            RoleEnum.Staff,
+            RoleEnum.Waiter,
+            RoleEnum.Chef,
+            RoleEnum.Manager,
+          ]),
         },
         branch: {
           id: order.branch?.id,

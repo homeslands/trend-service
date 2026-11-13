@@ -1,9 +1,17 @@
+import { RoleEnum } from 'src/role/role.enum';
+
 export const PaymentMethod = {
   BANK_TRANSFER: 'bank-transfer',
   CASH: 'cash',
   // INTERNAL: 'internal',
   POINT: 'point',
   CREDIT_CARD: 'credit-card',
+};
+
+// Payment methods a role must not use. Waiters do not handle money at the
+// counter, so they cannot take cash or swipe a card
+export const FORBIDDEN_PAYMENT_METHODS_BY_ROLE: Record<string, string[]> = {
+  [RoleEnum.Waiter]: [PaymentMethod.CASH, PaymentMethod.CREDIT_CARD],
 };
 
 export const PaymentStatus = {

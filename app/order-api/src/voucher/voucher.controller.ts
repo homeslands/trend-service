@@ -219,6 +219,7 @@ export class VoucherController {
   @HasRoles(
     RoleEnum.Customer,
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.SuperAdmin,
     RoleEnum.Admin,

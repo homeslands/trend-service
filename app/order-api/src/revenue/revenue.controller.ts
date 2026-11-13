@@ -34,6 +34,7 @@ export class RevenueController {
   @Get()
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,
@@ -61,6 +62,7 @@ export class RevenueController {
   @Get('from-branch-revenue')
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,
@@ -89,6 +91,7 @@ export class RevenueController {
   @HttpCode(HttpStatus.OK)
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,
@@ -119,6 +122,7 @@ export class RevenueController {
   @HttpCode(HttpStatus.OK)
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,

@@ -58,7 +58,13 @@ export class ProductController {
   })
   @ApiOperation({ summary: 'Export all products' })
   @ApiResponse({ status: 500, description: 'Internal Server Error' })
-  @HasRoles(RoleEnum.Manager, RoleEnum.Admin, RoleEnum.Staff, RoleEnum.Chef)
+  @HasRoles(
+    RoleEnum.Manager,
+    RoleEnum.Admin,
+    RoleEnum.Staff,
+    RoleEnum.Waiter,
+    RoleEnum.Chef,
+  )
   async exportAllProducts() {
     const result = await this.productService.exportAllProducts();
 
@@ -236,7 +242,13 @@ export class ProductController {
 
   @Patch(':slug/upload')
   @HttpCode(HttpStatus.OK)
-  @HasRoles(RoleEnum.Manager, RoleEnum.Admin, RoleEnum.Chef, RoleEnum.Staff)
+  @HasRoles(
+    RoleEnum.Manager,
+    RoleEnum.Admin,
+    RoleEnum.Chef,
+    RoleEnum.Staff,
+    RoleEnum.Waiter,
+  )
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -278,7 +290,13 @@ export class ProductController {
 
   @Patch(':slug/uploads')
   @HttpCode(HttpStatus.OK)
-  @HasRoles(RoleEnum.Manager, RoleEnum.Admin, RoleEnum.Chef, RoleEnum.Staff)
+  @HasRoles(
+    RoleEnum.Manager,
+    RoleEnum.Admin,
+    RoleEnum.Chef,
+    RoleEnum.Staff,
+    RoleEnum.Waiter,
+  )
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -399,7 +417,13 @@ export class ProductController {
   })
   @ApiOperation({ summary: 'Create many products' })
   @ApiResponse({ status: 500, description: 'Internal Server Error' })
-  @HasRoles(RoleEnum.Manager, RoleEnum.Admin, RoleEnum.Staff, RoleEnum.Chef)
+  @HasRoles(
+    RoleEnum.Manager,
+    RoleEnum.Admin,
+    RoleEnum.Staff,
+    RoleEnum.Waiter,
+    RoleEnum.Chef,
+  )
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {

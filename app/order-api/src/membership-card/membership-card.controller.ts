@@ -25,6 +25,7 @@ export class MembershipCardController {
   @Post()
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Manager,
     RoleEnum.Admin,
     RoleEnum.SuperAdmin,
@@ -79,6 +80,7 @@ export class MembershipCardController {
 
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Manager,
     RoleEnum.Admin,
     RoleEnum.SuperAdmin,
@@ -106,6 +108,7 @@ export class MembershipCardController {
 
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Manager,
     RoleEnum.Admin,
     RoleEnum.SuperAdmin,
@@ -134,6 +137,7 @@ export class MembershipCardController {
 
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Manager,
     RoleEnum.Admin,
     RoleEnum.SuperAdmin,

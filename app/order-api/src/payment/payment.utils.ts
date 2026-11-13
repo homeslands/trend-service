@@ -4,6 +4,7 @@ import { IsNull, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import {
+  FORBIDDEN_PAYMENT_METHODS_BY_ROLE,
   ModeCancelQRBankTransfer,
   PaymentMethod,
   PaymentStatus,
@@ -15,6 +16,14 @@ import { PointPaymentQr } from 'src/qr-payment/entity/point-payment-qr.entity';
 import { PointPaymentQrStatus } from 'src/qr-payment/qr-payment.constants';
 import { QrPaymentException } from 'src/qr-payment/qr-payment.exception';
 import { QrPaymentValidation } from 'src/qr-payment/qr-payment.validation';
+
+export function isPaymentMethodAllowedForRole(
+  role: string,
+  paymentMethod: string,
+): boolean {
+  const forbiddenMethods = FORBIDDEN_PAYMENT_METHODS_BY_ROLE[role] ?? [];
+  return !forbiddenMethods.includes(paymentMethod);
+}
 
 @Injectable()
 export class PaymentUtils {

@@ -40,7 +40,7 @@ import { PdfService } from 'src/pdf/pdf.service';
 import { RoleEnum } from 'src/role/role.enum';
 import { UserUtils } from 'src/user/user.utils';
 import { CurrentUserDto } from 'src/user/user.dto';
-import { PaymentUtils } from './payment.utils';
+import { isPaymentMethodAllowedForRole, PaymentUtils } from './payment.utils';
 import { TransactionManagerService } from 'src/db/transaction-manager.service';
 import { PointStrategy } from './strategy/point.strategy';
 import { VoucherUtils } from 'src/voucher/voucher.utils';
@@ -218,6 +218,23 @@ export class PaymentService {
       where: { id: currentUser.userId ?? IsNull() },
       relations: ['role'],
     });
+
+    // Reject before anything touches the order (e.g. removing an expired voucher)
+    if (
+      !isPaymentMethodAllowedForRole(
+        user.role?.name,
+        createPaymentDto.paymentMethod,
+      )
+    ) {
+      this.logger.warn(
+        `Role ${user.role?.name} is not allowed to pay with ${createPaymentDto.paymentMethod}`,
+        context,
+      );
+      throw new PaymentException(
+        PaymentValidation.ROLE_NOT_ALLOWED_TO_INITIATE_PAYMENT,
+      );
+    }
+
     // get order
     const order = await this.orderUtils.getOrder({
       where: { slug: createPaymentDto.orderSlug },
@@ -371,6 +388,7 @@ export class PaymentService {
       }
     } else if (
       user.role?.name === RoleEnum.Staff ||
+      user.role?.name === RoleEnum.Waiter ||
       user.role?.name === RoleEnum.Manager ||
       user.role?.name === RoleEnum.Admin ||
       user.role?.name === RoleEnum.SuperAdmin

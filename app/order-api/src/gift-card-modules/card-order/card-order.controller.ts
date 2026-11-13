@@ -106,11 +106,16 @@ export class CardOrderController {
       }),
     )
     payload: InitiateCardOrderPaymentAdminDto,
+    @CurrentUser(new ValidationPipe({ validateCustomDecorators: true }))
+    user: CurrentUserDto,
   ) {
     const context = `${CardOrderController.name}.${this.initiatePaymentAdmin.name}`;
     this.logger.log(`REST request to init payment admin: ${JSON.stringify(payload)}`, context);
 
-    const result = await this.cardOrderService.initiatePaymentAdmin(payload);
+    const result = await this.cardOrderService.initiatePaymentAdmin(
+      payload,
+      user,
+    );
     return {
       statusCode: HttpStatus.OK,
       timestamp: new Date().toISOString(),

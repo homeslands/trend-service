@@ -45,6 +45,7 @@ export class ChefOrderController {
     RoleEnum.Manager,
     RoleEnum.Chef,
     RoleEnum.Staff,
+    RoleEnum.Waiter,
   )
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create chef orders from an order' })
@@ -74,6 +75,7 @@ export class ChefOrderController {
     RoleEnum.Manager,
     RoleEnum.Chef,
     RoleEnum.Staff,
+    RoleEnum.Waiter,
   )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -105,6 +107,7 @@ export class ChefOrderController {
     RoleEnum.Manager,
     RoleEnum.Chef,
     RoleEnum.Staff,
+    RoleEnum.Waiter,
   )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -144,6 +147,7 @@ export class ChefOrderController {
   })
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,
@@ -172,6 +176,7 @@ export class ChefOrderController {
   @Get(':slug/export')
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,
@@ -191,6 +196,7 @@ export class ChefOrderController {
   @Get(':slug/export-manual/tickets')
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,
@@ -213,6 +219,7 @@ export class ChefOrderController {
   @Post(':slug/test-export/tickets/:maxCount/:type')
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,
