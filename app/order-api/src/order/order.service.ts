@@ -77,7 +77,7 @@ import {
   FeatureFlagSystems,
   FeatureSystemGroups,
 } from 'src/feature-flag-system/feature-flag-system.constant';
-import { checkUserRequirement } from 'src/auth/auth.utils';
+import { checkUserRequirement, isDefinedCustomer } from 'src/auth/auth.utils';
 import { UserActiveChecker } from 'src/external-services/shared-user-service/user-active.checker';
 import { NotificationUtils } from 'src/notification/notification.utils';
 import {
@@ -1929,5 +1929,93 @@ export class OrderService {
       createdById,
       order,
     );
+  }
+
+  /**
+   * Staff marks a paid order as completed, then calls the customer to get it
+   * with the same notification as callCustomerToGetOrder.
+   * @param {string} completedById The id of the staff completing the order
+   * @param {string} slug The slug of the order
+   * @returns {Promise<OrderResponseDto>} The completed order
+   * @throws {OrderException} If order is not found or is not paid / shipping
+   */
+  async completeOrder(
+    completedById: string,
+    slug: string,
+  ): Promise<OrderResponseDto> {
+    const context = `${OrderService.name}.${this.completeOrder.name}`;
+    const completableStatuses: string[] = [
+      OrderStatus.PAID,
+      OrderStatus.SHIPPING,
+    ];
+
+    const order = await this.orderUtils.getOrder({ where: { slug } });
+    if (!completableStatuses.includes(order.status)) {
+      this.logger.warn(
+        `Order ${slug} is ${order.status}, only paid or shipping orders can be completed`,
+        context,
+      );
+      throw new OrderException(OrderValidation.ORDER_CAN_NOT_BE_COMPLETED);
+    }
+
+    // Dieu kien status nam ngay trong cau UPDATE chu khong chi o phep kiem
+    // phia tren: hai nhan vien bam cung luc, hoac don bi doi trang thai giua
+    // luc doc va luc ghi, thi chi mot lan thanh cong va khach chi nhan mot
+    // thong bao.
+    const { affected } = await this.orderRepository.update(
+      { id: order.id, status: In(completableStatuses) },
+      { status: OrderStatus.COMPLETED },
+    );
+    if (!affected) {
+      this.logger.warn(
+        `Order ${slug} changed status before it could be completed`,
+        context,
+      );
+      throw new OrderException(OrderValidation.ORDER_CAN_NOT_BE_COMPLETED);
+    }
+    order.status = OrderStatus.COMPLETED;
+    this.logger.log(
+      `Order ${slug} has been completed by user ${completedById}`,
+      context,
+    );
+
+    await this.notifyCustomerToGetCompletedOrder(completedById, order);
+
+    return this.mapper.map(order, Order, OrderResponseDto);
+  }
+
+  /**
+   * Don da chuyen sang completed truoc khi goi ham nay, nen loi o day chi
+   * duoc ghi log: neu nem ra thi nhan vien thay bao loi va bam lai, trong khi
+   * don thuc ra da hoan thanh.
+   */
+  private async notifyCustomerToGetCompletedOrder(
+    completedById: string,
+    order: Order,
+  ) {
+    const context = `${OrderService.name}.${this.notifyCustomerToGetCompletedOrder.name}`;
+
+    // Khach vang lai (default-customer) hoac don khong gan voi tai khoan khach
+    // thi khong co ai de nhan; sendNotificationForCustomerToGetOrder se nem
+    // RECEIVER_NOT_FOUND cho truong hop nay, nen bo qua tu dau.
+    if (!order.owner || !isDefinedCustomer(order.owner)) {
+      this.logger.log(
+        `Order ${order.slug} has no registered customer, skip notification`,
+        context,
+      );
+      return;
+    }
+
+    try {
+      await this.notificationUtils.sendNotificationForCustomerToGetOrder(
+        completedById,
+        order,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Order ${order.slug} completed but customer notification failed: ${error?.message}`,
+        context,
+      );
+    }
   }
 }

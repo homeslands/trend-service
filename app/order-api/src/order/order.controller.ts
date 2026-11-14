@@ -476,4 +476,50 @@ export class OrderController {
       timestamp: new Date().toISOString(),
     } as AppResponseDto<void>;
   }
+
+  @Patch(':slug/complete')
+  @HasRoles(
+    RoleEnum.Staff,
+    RoleEnum.Waiter,
+    RoleEnum.Manager,
+    RoleEnum.Admin,
+    RoleEnum.SuperAdmin,
+  )
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Complete order',
+    description:
+      'Move a paid or shipping order to completed, then notify the customer ' +
+      'to get it (same notification as call-customer-to-get-order). ' +
+      'Error 1010039 if the order is not paid or shipping. ' +
+      'A failed notification does not fail the request.',
+  })
+  @ApiParam({
+    name: 'slug',
+    description: 'The slug of the order to be completed',
+    required: true,
+    example: 'vKwq07TZM',
+  })
+  @ApiResponseWithType({
+    status: HttpStatus.OK,
+    description: 'Complete order successfully',
+    type: OrderResponseDto,
+  })
+  @ApiResponse({ status: 500, description: 'Internal Server Error' })
+  async completeOrder(
+    @Param('slug') slug: string,
+    @CurrentUser(new ValidationPipe({ validateCustomDecorators: true }))
+    currentUserDto: CurrentUserDto,
+  ) {
+    const result = await this.orderService.completeOrder(
+      currentUserDto.userId,
+      slug,
+    );
+    return {
+      message: 'Complete order successfully',
+      statusCode: HttpStatus.OK,
+      timestamp: new Date().toISOString(),
+      result,
+    } as AppResponseDto<OrderResponseDto>;
+  }
 }
