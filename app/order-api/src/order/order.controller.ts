@@ -500,26 +500,18 @@ export class OrderController {
     required: true,
     example: 'vKwq07TZM',
   })
-  @ApiResponseWithType({
-    status: HttpStatus.OK,
-    description: 'Complete order successfully',
-    type: OrderResponseDto,
-  })
+  @ApiResponse({ status: 200, description: 'Complete order successfully' })
   @ApiResponse({ status: 500, description: 'Internal Server Error' })
   async completeOrder(
     @Param('slug') slug: string,
     @CurrentUser(new ValidationPipe({ validateCustomDecorators: true }))
     currentUserDto: CurrentUserDto,
   ) {
-    const result = await this.orderService.completeOrder(
-      currentUserDto.userId,
-      slug,
-    );
+    await this.orderService.completeOrder(currentUserDto.userId, slug);
     return {
       message: 'Complete order successfully',
       statusCode: HttpStatus.OK,
       timestamp: new Date().toISOString(),
-      result,
-    } as AppResponseDto<OrderResponseDto>;
+    } as AppResponseDto<void>;
   }
 }

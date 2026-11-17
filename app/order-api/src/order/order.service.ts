@@ -1920,10 +1920,7 @@ export class OrderService {
   }
 
   async callCustomerToGetOrder(createdById: string, slug: string) {
-    const order = await this.orderUtils.getOrder({ where: { slug } });
-    if (!order) {
-      throw new OrderException(OrderValidation.ORDER_NOT_FOUND);
-    }
+    const order = await this.getOrderForCustomerNotification(slug);
 
     await this.notificationUtils.sendNotificationForCustomerToGetOrder(
       createdById,
@@ -1932,24 +1929,65 @@ export class OrderService {
   }
 
   /**
+   * Chi lay dung cac cot ma callCustomerToGetOrder, completeOrder va
+   * NotificationUtils.sendNotificationForCustomerToGetOrder doc toi:
+   *   - order:  id, status (completeOrder) va slug, type, referenceNumber,
+   *             createdAt (noi dung + metadata thong bao)
+   *   - owner:  id (tim nguoi nhan), phonenumber + role.name (isDefinedCustomer)
+   *   - table, branch: slug, name (metadata thong bao)
+   * Ca bon quan he deu la mot-mot nen chi ra mot dong. Them truong moi vao
+   * thong bao thi phai them vao `select` o day, neu khong se nhan undefined.
+   *
+   * KHONG dung orderUtils.getOrder: ham do gop 17 quan he vao MOT cau SELECT
+   * bang join, trong do orderItems, invoice.invoiceItems,
+   * chefOrders.chefOrderItems, voucher.voucherProducts,
+   * voucher.voucherPaymentMethods va owner.userRequirements la cac tap hop doc
+   * lap nen so dong nhan voi nhau (xem ghi chu o getAllOrders). Don lon co
+   * voucher mat hon 10 giay, qua timeout 10 giay cua axios: client bao loi
+   * trong khi server van chay tiep va gui thong bao, nhan vien bam lai thi
+   * khach nhan them mot thong bao nua va pool giu them mot ket noi.
+   */
+  private async getOrderForCustomerNotification(slug: string): Promise<Order> {
+    const order = await this.orderRepository.findOne({
+      where: { slug },
+      relations: { owner: { role: true }, table: true, branch: true },
+      select: {
+        id: true,
+        slug: true,
+        status: true,
+        type: true,
+        referenceNumber: true,
+        createdAt: true,
+        owner: {
+          id: true,
+          phonenumber: true,
+          role: { id: true, name: true },
+        },
+        table: { id: true, slug: true, name: true },
+        branch: { id: true, slug: true, name: true },
+      },
+    });
+    if (!order) {
+      throw new OrderException(OrderValidation.ORDER_NOT_FOUND);
+    }
+    return order;
+  }
+
+  /**
    * Staff marks a paid order as completed, then calls the customer to get it
    * with the same notification as callCustomerToGetOrder.
    * @param {string} completedById The id of the staff completing the order
    * @param {string} slug The slug of the order
-   * @returns {Promise<OrderResponseDto>} The completed order
    * @throws {OrderException} If order is not found or is not paid / shipping
    */
-  async completeOrder(
-    completedById: string,
-    slug: string,
-  ): Promise<OrderResponseDto> {
+  async completeOrder(completedById: string, slug: string): Promise<void> {
     const context = `${OrderService.name}.${this.completeOrder.name}`;
     const completableStatuses: string[] = [
       OrderStatus.PAID,
       OrderStatus.SHIPPING,
     ];
 
-    const order = await this.orderUtils.getOrder({ where: { slug } });
+    const order = await this.getOrderForCustomerNotification(slug);
     if (!completableStatuses.includes(order.status)) {
       this.logger.warn(
         `Order ${slug} is ${order.status}, only paid or shipping orders can be completed`,
@@ -1979,9 +2017,9 @@ export class OrderService {
       context,
     );
 
+    // Khong tra lai don day du: client chi can biet thanh cong hay khong roi
+    // tu lam moi danh sach / goi GET /orders/:slug neu can chi tiet.
     await this.notifyCustomerToGetCompletedOrder(completedById, order);
-
-    return this.mapper.map(order, Order, OrderResponseDto);
   }
 
   /**
@@ -2013,7 +2051,7 @@ export class OrderService {
       );
     } catch (error) {
       this.logger.warn(
-        `Order ${order.slug} completed but customer notification failed: ${error?.message}`,
+        `Order ${order.slug} completed but customer notification failed: ${(error as Error)?.message}`,
         context,
       );
     }
