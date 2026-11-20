@@ -6,6 +6,18 @@ export const INVALID_DATE = 'INVALID_DATE';
 export const CREATE_MENU_FAILED = 'CREATE_MENU_FAILED';
 export const UPDATE_MENU_FAILED = 'UPDATE_MENU_FAILED';
 export const ACCESS_DENIED_PRIVATE_MENU = 'ACCESS_DENIED_PRIVATE_MENU';
+export const MENU_DATE_EXIST = 'MENU_DATE_EXIST';
+export const TARGET_MENU_EXIST = 'TARGET_MENU_EXIST';
+export const DUPLICATE_TARGET_DATE = 'DUPLICATE_TARGET_DATE';
+export const TARGET_DATE_IN_PAST = 'TARGET_DATE_IN_PAST';
+export const SOURCE_AND_TARGET_MENU_SAME = 'SOURCE_AND_TARGET_MENU_SAME';
+export const MENU_NOT_SAME_BRANCH = 'MENU_NOT_SAME_BRANCH';
+export const CLONE_MENU_FAILED = 'CLONE_MENU_FAILED';
+export const COPY_MENU_ITEMS_FAILED = 'COPY_MENU_ITEMS_FAILED';
+export const INVALID_TARGET_DATES = 'INVALID_TARGET_DATES';
+export const INVALID_SOURCE_MENU_SLUG = 'INVALID_SOURCE_MENU_SLUG';
+export const INVALID_CLONE_MENU_OPTION = 'INVALID_CLONE_MENU_OPTION';
+export const RESTORE_MENU_FAILED = 'RESTORE_MENU_FAILED';
 
 export type TMenuErrorCodeKey =
   | typeof INVALID_DATE
@@ -13,7 +25,19 @@ export type TMenuErrorCodeKey =
   | typeof MENU_NOT_FOUND
   | typeof CREATE_MENU_FAILED
   | typeof UPDATE_MENU_FAILED
-  | typeof ACCESS_DENIED_PRIVATE_MENU;
+  | typeof ACCESS_DENIED_PRIVATE_MENU
+  | typeof MENU_DATE_EXIST
+  | typeof TARGET_MENU_EXIST
+  | typeof DUPLICATE_TARGET_DATE
+  | typeof TARGET_DATE_IN_PAST
+  | typeof SOURCE_AND_TARGET_MENU_SAME
+  | typeof MENU_NOT_SAME_BRANCH
+  | typeof CLONE_MENU_FAILED
+  | typeof COPY_MENU_ITEMS_FAILED
+  | typeof INVALID_TARGET_DATES
+  | typeof INVALID_SOURCE_MENU_SLUG
+  | typeof INVALID_CLONE_MENU_OPTION
+  | typeof RESTORE_MENU_FAILED;
 
 export type TMenuErrorCode = Record<TMenuErrorCodeKey, TErrorCodeValue>;
 
@@ -28,4 +52,34 @@ export const MenuValidation: TMenuErrorCode = {
     117006,
     'Access denied private menu',
   ),
+  MENU_DATE_EXIST: createErrorCode(117007, 'Menu already exist for this date'),
+  TARGET_MENU_EXIST: createErrorCode(
+    117008,
+    'Menu already exist at target date, enable overwrite to replace its items',
+  ),
+  DUPLICATE_TARGET_DATE: createErrorCode(117009, 'Target dates are duplicated'),
+  TARGET_DATE_IN_PAST: createErrorCode(
+    117010,
+    'Target date must not be in the past',
+  ),
+  SOURCE_AND_TARGET_MENU_SAME: createErrorCode(
+    117011,
+    'Source menu and target menu must be different',
+  ),
+  MENU_NOT_SAME_BRANCH: createErrorCode(
+    117012,
+    'Source menu and target menu must belong to the same branch',
+  ),
+  CLONE_MENU_FAILED: createErrorCode(117013, 'Clone menu failed'),
+  COPY_MENU_ITEMS_FAILED: createErrorCode(117014, 'Copy menu items failed'),
+  INVALID_TARGET_DATES: createErrorCode(117015, 'Target dates are invalid'),
+  INVALID_SOURCE_MENU_SLUG: createErrorCode(
+    117016,
+    'Source menu slug is invalid',
+  ),
+  INVALID_CLONE_MENU_OPTION: createErrorCode(
+    117017,
+    'Clone menu option is invalid',
+  ),
+  RESTORE_MENU_FAILED: createErrorCode(117018, 'Restore menu failed'),
 };

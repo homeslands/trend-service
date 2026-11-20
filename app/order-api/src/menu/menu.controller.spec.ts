@@ -13,6 +13,9 @@ import { dataSourceMockFactory } from 'src/test-utils/datasource-mock.factory';
 import { DataSource } from 'typeorm';
 import { TransactionManagerService } from 'src/db/transaction-manager.service';
 import { User } from 'src/user/user.entity';
+import { PromotionUtils } from 'src/promotion/promotion.utils';
+import { ROLES_KEY } from 'src/role/roles.decorator';
+import { RoleEnum } from 'src/role/role.enum';
 
 describe('MenuController', () => {
   let controller: MenuController;
@@ -48,6 +51,10 @@ describe('MenuController', () => {
           provide: getRepositoryToken(User),
           useFactory: repositoryMockFactory,
         },
+        {
+          provide: PromotionUtils,
+          useValue: { getPromotionByProductAndBranch: jest.fn() },
+        },
       ],
     }).compile();
 
@@ -61,4 +68,19 @@ describe('MenuController', () => {
   it('should be defined', () => {
     expect(controller).toBeDefined();
   });
+
+  it.each(['cloneMenu', 'copyMenuItems'] as const)(
+    'should only allow manager, admin and super admin to call %s',
+    (method) => {
+      const roles = Reflect.getMetadata(
+        ROLES_KEY,
+        MenuController.prototype[method],
+      );
+      expect(roles).toEqual([
+        RoleEnum.Manager,
+        RoleEnum.Admin,
+        RoleEnum.SuperAdmin,
+      ]);
+    },
+  );
 });
