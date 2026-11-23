@@ -10,6 +10,8 @@ import {
   Repository,
 } from 'typeorm';
 import {
+  BulkLockMenuItemsRequestDto,
+  BulkMenuItemsRequestDto,
   CloneMenuRequestDto,
   CopyMenuItemsRequestDto,
   CreateMenuDto,
@@ -35,6 +37,7 @@ import { User } from 'src/user/user.entity';
 import { RoleEnum } from 'src/role/role.enum';
 import { CurrentUserDto } from 'src/user/user.dto';
 import { MenuItem } from 'src/menu-item/menu-item.entity';
+import { MenuItemResponseDto } from 'src/menu-item/menu-item.dto';
 import { PromotionUtils } from 'src/promotion/promotion.utils';
 import moment from 'moment';
 
@@ -809,6 +812,122 @@ export class MenuService {
     );
 
     return this.mapper.map(menu, Menu, MenuResponseDto);
+  }
+
+  /**
+   * Lock or unlock many menu items of a menu at once.
+   * All or nothing: every slug must be a menu item of this menu.
+   *
+   * @param {string} slug The slug of the menu
+   * @param {BulkLockMenuItemsRequestDto} requestData Menu item slugs and the lock status
+   * @returns {Promise<MenuItemResponseDto[]>} The menu items after updated
+   * @throws {MenuException} Menu not found or menu items not in the menu
+   */
+  async bulkLockMenuItems(
+    slug: string,
+    requestData: BulkLockMenuItemsRequestDto,
+  ): Promise<MenuItemResponseDto[]> {
+    const context = `${MenuService.name}.${this.bulkLockMenuItems.name}`;
+
+    const menuItems = await this.findMenuItemsInMenu(
+      slug,
+      requestData.menuItemSlugs,
+      context,
+    );
+    menuItems.forEach((item) => (item.isLocked = requestData.isLocked));
+
+    const savedItems = await this.transactionManagerService.execute<MenuItem[]>(
+      async (manager) => manager.save(menuItems),
+      () => {
+        this.logger.log(
+          `${menuItems.length} menu items of menu ${slug} ${requestData.isLocked ? 'locked' : 'unlocked'}`,
+          context,
+        );
+      },
+      (error) => {
+        this.logger.error(
+          `Error locking menu items: ${error.message}`,
+          error.stack,
+          context,
+        );
+        throw new MenuException(MenuValidation.LOCK_MENU_ITEMS_FAILED);
+      },
+    );
+
+    return this.mapper.mapArray(savedItems, MenuItem, MenuItemResponseDto);
+  }
+
+  /**
+   * Delete many menu items of a menu at once (hard delete, same as deleting one menu item).
+   * All or nothing: every slug must be a menu item of this menu.
+   *
+   * @param {string} slug The slug of the menu
+   * @param {BulkMenuItemsRequestDto} requestData Menu item slugs
+   * @throws {MenuException} Menu not found or menu items not in the menu
+   */
+  async bulkDeleteMenuItems(
+    slug: string,
+    requestData: BulkMenuItemsRequestDto,
+  ): Promise<void> {
+    const context = `${MenuService.name}.${this.bulkDeleteMenuItems.name}`;
+
+    const menuItems = await this.findMenuItemsInMenu(
+      slug,
+      requestData.menuItemSlugs,
+      context,
+    );
+
+    await this.transactionManagerService.execute<MenuItem[]>(
+      async (manager) => manager.remove(menuItems),
+      () => {
+        this.logger.log(
+          `${menuItems.length} menu items of menu ${slug} deleted`,
+          context,
+        );
+      },
+      (error) => {
+        this.logger.error(
+          `Error deleting menu items: ${error.message}`,
+          error.stack,
+          context,
+        );
+        throw new MenuException(MenuValidation.DELETE_MENU_ITEMS_FAILED);
+      },
+    );
+  }
+
+  /**
+   * Find menu items of a menu by slugs, duplicated slugs are counted once
+   * @throws {MenuException} Menu not found, or some slugs are not menu items of this menu
+   */
+  private async findMenuItemsInMenu(
+    slug: string,
+    menuItemSlugs: string[],
+    context: string,
+  ): Promise<MenuItem[]> {
+    const menu = await this.menuRepository.findOne({
+      where: { slug },
+      relations: ['menuItems.product', 'menuItems.promotion'],
+    });
+    if (!menu) {
+      this.logger.warn(`Menu ${slug} not found`, context);
+      throw new MenuException(MenuValidation.MENU_NOT_FOUND);
+    }
+
+    const menuItemBySlug = new Map(
+      (menu.menuItems ?? []).map((item) => [item.slug, item]),
+    );
+    const uniqueSlugs = _.uniq(menuItemSlugs);
+    const missingSlugs = uniqueSlugs.filter(
+      (itemSlug) => !menuItemBySlug.has(itemSlug),
+    );
+    if (!_.isEmpty(missingSlugs)) {
+      const message = `${MenuValidation.MENU_ITEMS_NOT_IN_MENU.message}: ${missingSlugs.join(', ')}`;
+      this.logger.warn(`${message} (menu ${slug})`, context);
+      throw new MenuException(MenuValidation.MENU_ITEMS_NOT_IN_MENU, message);
+    }
+
+    return uniqueSlugs.map((itemSlug) => menuItemBySlug.get(itemSlug));
   }
 
   /**

@@ -18,6 +18,11 @@ export const INVALID_TARGET_DATES = 'INVALID_TARGET_DATES';
 export const INVALID_SOURCE_MENU_SLUG = 'INVALID_SOURCE_MENU_SLUG';
 export const INVALID_CLONE_MENU_OPTION = 'INVALID_CLONE_MENU_OPTION';
 export const RESTORE_MENU_FAILED = 'RESTORE_MENU_FAILED';
+export const INVALID_MENU_ITEM_SLUGS = 'INVALID_MENU_ITEM_SLUGS';
+export const INVALID_MENU_ITEM_LOCK_STATUS = 'INVALID_MENU_ITEM_LOCK_STATUS';
+export const MENU_ITEMS_NOT_IN_MENU = 'MENU_ITEMS_NOT_IN_MENU';
+export const LOCK_MENU_ITEMS_FAILED = 'LOCK_MENU_ITEMS_FAILED';
+export const DELETE_MENU_ITEMS_FAILED = 'DELETE_MENU_ITEMS_FAILED';
 
 export type TMenuErrorCodeKey =
   | typeof INVALID_DATE
@@ -37,7 +42,12 @@ export type TMenuErrorCodeKey =
   | typeof INVALID_TARGET_DATES
   | typeof INVALID_SOURCE_MENU_SLUG
   | typeof INVALID_CLONE_MENU_OPTION
-  | typeof RESTORE_MENU_FAILED;
+  | typeof RESTORE_MENU_FAILED
+  | typeof INVALID_MENU_ITEM_SLUGS
+  | typeof INVALID_MENU_ITEM_LOCK_STATUS
+  | typeof MENU_ITEMS_NOT_IN_MENU
+  | typeof LOCK_MENU_ITEMS_FAILED
+  | typeof DELETE_MENU_ITEMS_FAILED;
 
 export type TMenuErrorCode = Record<TMenuErrorCodeKey, TErrorCodeValue>;
 
@@ -82,4 +92,18 @@ export const MenuValidation: TMenuErrorCode = {
     'Clone menu option is invalid',
   ),
   RESTORE_MENU_FAILED: createErrorCode(117018, 'Restore menu failed'),
+  INVALID_MENU_ITEM_SLUGS: createErrorCode(
+    117019,
+    'Menu item slugs are invalid',
+  ),
+  INVALID_MENU_ITEM_LOCK_STATUS: createErrorCode(
+    117020,
+    'Lock status of menu items is invalid',
+  ),
+  MENU_ITEMS_NOT_IN_MENU: createErrorCode(
+    117021,
+    'Menu items not found in this menu',
+  ),
+  LOCK_MENU_ITEMS_FAILED: createErrorCode(117022, 'Lock menu items failed'),
+  DELETE_MENU_ITEMS_FAILED: createErrorCode(117023, 'Delete menu items failed'),
 };
