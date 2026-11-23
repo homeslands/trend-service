@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { getRandomString } from 'src/helper';
 
 // Add the VIEW_TODAY_MENU authority (view today's menu only) to the existing
-// MENU group, so it can be toggled per role on the role detail page.
+// MENU_MANAGEMENT group, so it can be toggled per role on the role detail page.
 // Super admin is granted every authority by RoleScheduler on boot.
 export class AddViewTodayMenuAuthority1795164917438
   implements MigrationInterface
@@ -15,9 +15,9 @@ export class AddViewTodayMenuAuthority1795164917438
   private readonly PERMISSION_TABLE = 'permission_tbl';
 
   private readonly AUTHORITY_GROUP = {
-    code: 'MENU',
+    code: 'MENU_MANAGEMENT',
     // Same name as public/json/authorities.json
-    name: 'Thực đơn',
+    name: 'Quản lý thưc đơn',
   };
   private readonly AUTHORITY = {
     code: 'VIEW_TODAY_MENU',
@@ -32,10 +32,10 @@ export class AddViewTodayMenuAuthority1795164917438
     );
     if (authorityId) return;
 
-    // Reuse the MENU group. It only misses on a new database, where groups are
-    // seeded from authorities.json after the app boots: create it then.
+    // Reuse the MENU_MANAGEMENT group. It only misses on a new database, where
+    // groups are seeded from authorities.json after the app boots: create it then.
     // AuthorityGroupScheduler skips existing codes and AuthorityScheduler adds
-    // VIEW_MENU to it later.
+    // the other menu management authorities to it later.
     let groupId = await this.getIdByCode(
       queryRunner,
       this.AUTHORITY_GROUP_TABLE,
@@ -83,7 +83,7 @@ export class AddViewTodayMenuAuthority1795164917438
       `DELETE FROM ${this.AUTHORITY_TABLE} WHERE id_column = ?`,
       [authorityId],
     );
-    // Keep the group: VIEW_MENU still belongs to it
+    // Keep the group: the other menu management authorities still belong to it
   }
 
   // No deleted_at filter: code_column is unique even for soft-deleted rows
