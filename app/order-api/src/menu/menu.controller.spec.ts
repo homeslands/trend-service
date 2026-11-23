@@ -69,12 +69,7 @@ describe('MenuController', () => {
     expect(controller).toBeDefined();
   });
 
-  it.each([
-    'cloneMenu',
-    'copyMenuItems',
-    'bulkLockMenuItems',
-    'bulkDeleteMenuItems',
-  ] as const)(
+  it.each(['cloneMenu', 'copyMenuItems'] as const)(
     'should only allow manager, admin and super admin to call %s',
     (method) => {
       const roles = Reflect.getMetadata(

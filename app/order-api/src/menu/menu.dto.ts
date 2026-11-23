@@ -13,12 +13,10 @@ import {
 import {
   INVALID_CLONE_MENU_OPTION,
   INVALID_DATE,
-  INVALID_MENU_ITEM_LOCK_STATUS,
-  INVALID_MENU_ITEM_SLUGS,
   INVALID_SOURCE_MENU_SLUG,
   INVALID_TARGET_DATES,
 } from './menu.validation';
-import { MAX_BULK_MENU_ITEMS, MAX_CLONE_MENU_DATES } from './menu.constants';
+import { MAX_CLONE_MENU_DATES } from './menu.constants';
 import { Transform, Type } from 'class-transformer';
 import { MenuItemResponseDto } from 'src/menu-item/menu-item.dto';
 import { INVALID_BRANCH_SLUG } from 'src/branch/branch.validation';
@@ -208,29 +206,6 @@ export class GetMenuRequestDto extends BaseQueryDto {
     return value === 'true'; // Transform 'true' to `true` and others to `false`
   })
   hasPaging?: boolean;
-}
-
-export class BulkMenuItemsRequestDto {
-  @ApiProperty({
-    description: 'The slugs of menu items, all must belong to the menu',
-    example: ['menu-item-slug-1', 'menu-item-slug-2'],
-    type: [String],
-  })
-  @IsArray({ message: INVALID_MENU_ITEM_SLUGS })
-  @ArrayNotEmpty({ message: INVALID_MENU_ITEM_SLUGS })
-  @ArrayMaxSize(MAX_BULK_MENU_ITEMS, { message: INVALID_MENU_ITEM_SLUGS })
-  @IsString({ each: true, message: INVALID_MENU_ITEM_SLUGS })
-  @IsNotEmpty({ each: true, message: INVALID_MENU_ITEM_SLUGS })
-  menuItemSlugs: string[];
-}
-
-export class BulkLockMenuItemsRequestDto extends BulkMenuItemsRequestDto {
-  @ApiProperty({
-    description: 'Lock (true) or unlock (false) the menu items',
-    example: true,
-  })
-  @IsBoolean({ message: INVALID_MENU_ITEM_LOCK_STATUS })
-  isLocked: boolean;
 }
 
 export class MenuResponseDto {

@@ -13,15 +13,8 @@ import {
 } from '@nestjs/common';
 import { MenuService } from './menu.service';
 import { Public } from 'src/auth/decorator/public.decorator';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
-import {
-  BulkLockMenuItemsRequestDto,
-  BulkMenuItemsRequestDto,
   CloneMenuRequestDto,
   CopyMenuItemsRequestDto,
   CreateMenuDto,
@@ -36,7 +29,6 @@ import { CurrentUserDto } from 'src/user/user.dto';
 import { CurrentUser } from 'src/user/user.decorator';
 import { HasRoles } from 'src/role/roles.decorator';
 import { RoleEnum } from 'src/role/role.enum';
-import { MenuItemResponseDto } from 'src/menu-item/menu-item.dto';
 
 @ApiTags('Menu')
 @Controller('menu')
@@ -178,52 +170,6 @@ export class MenuController {
       timestamp: new Date().toISOString(),
       result,
     } as AppResponseDto<MenuResponseDto>;
-  }
-
-  @Patch(':slug/items/bulk-lock')
-  @HasRoles(RoleEnum.Manager, RoleEnum.Admin, RoleEnum.SuperAdmin)
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Lock or unlock many menu items of a menu' })
-  @ApiResponseWithType({
-    status: HttpStatus.OK,
-    description: 'The menu items were updated successfully',
-    type: MenuItemResponseDto,
-    isArray: true,
-  })
-  async bulkLockMenuItems(
-    @Param('slug') slug: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
-    requestData: BulkLockMenuItemsRequestDto,
-  ) {
-    const result = await this.menuService.bulkLockMenuItems(slug, requestData);
-    return {
-      message: 'The menu items were updated successfully',
-      statusCode: HttpStatus.OK,
-      timestamp: new Date().toISOString(),
-      result,
-    } as AppResponseDto<MenuItemResponseDto[]>;
-  }
-
-  // POST instead of DELETE: request body of DELETE is not well supported
-  @Post(':slug/items/bulk-delete')
-  @HasRoles(RoleEnum.Manager, RoleEnum.Admin, RoleEnum.SuperAdmin)
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Delete many menu items of a menu' })
-  @ApiResponse({
-    status: HttpStatus.OK,
-    description: 'The menu items were deleted successfully',
-  })
-  async bulkDeleteMenuItems(
-    @Param('slug') slug: string,
-    @Body(new ValidationPipe({ transform: true, whitelist: true }))
-    requestData: BulkMenuItemsRequestDto,
-  ) {
-    await this.menuService.bulkDeleteMenuItems(slug, requestData);
-    return {
-      message: 'The menu items were deleted successfully',
-      statusCode: HttpStatus.OK,
-      timestamp: new Date().toISOString(),
-    } as AppResponseDto<void>;
   }
 
   @Patch(':slug')
