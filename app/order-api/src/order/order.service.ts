@@ -1933,7 +1933,10 @@ export class OrderService {
    * NotificationUtils.sendNotificationForCustomerToGetOrder doc toi:
    *   - order:  id, status (completeOrder) va slug, type, referenceNumber,
    *             createdAt (noi dung + metadata thong bao)
-   *   - owner:  id (tim nguoi nhan), phonenumber + role.name (isDefinedCustomer)
+   *   - owner:  id (tim nguoi nhan), sharedUserId + role.name (isDefinedCustomer)
+   *             - buoc 9.7: trend khong con cot phonenumber (8.8), khach vang
+   *             lai nhan ra bang sharedUserId (buoc 2.6); thieu cot do thi
+   *             isDefaultCustomer NEM LOI.
    *   - table, branch: slug, name (metadata thong bao)
    * Ca bon quan he deu la mot-mot nen chi ra mot dong. Them truong moi vao
    * thong bao thi phai them vao `select` o day, neu khong se nhan undefined.
@@ -1960,7 +1963,7 @@ export class OrderService {
         createdAt: true,
         owner: {
           id: true,
-          phonenumber: true,
+          sharedUserId: true,
           role: { id: true, name: true },
         },
         table: { id: true, slug: true, name: true },
