@@ -93,6 +93,7 @@ export class UserController {
   @Get()
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,
@@ -134,6 +135,7 @@ export class UserController {
   @HasRoles(
     RoleEnum.Customer,
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,

@@ -88,6 +88,7 @@ export class CardOrderController {
   // tra tien mat o day la cong xu ngay.
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,
