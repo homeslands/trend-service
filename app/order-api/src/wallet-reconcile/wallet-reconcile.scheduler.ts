@@ -9,6 +9,7 @@ import { DistributeLockJobKey, QueueRegisterKey } from 'src/app/app.constants';
 import { AccumulatedPointService } from 'src/accumulated-point/accumulated-point.service';
 import { DEFAULT_CUSTOMER_SHARED_ID } from 'src/user/user.constant';
 import { SERVICE_PREFIX } from 'src/shared/constants/service-ref.constant';
+import { LogMethod } from 'src/helper/log-method.decorator';
 import {
   reconcileWallet,
   WALLET_RECONCILE_GRACE_MINUTES,
@@ -79,6 +80,7 @@ export class WalletReconcileScheduler {
 
   // 04:00 - ngoai 01:00-03:00 (cron dem) va 17:00 (sinh nhat).
   @Cron(CronExpression.EVERY_DAY_AT_4AM)
+  @LogMethod()
   async reconcileWallet() {
     const context = `${WalletReconcileScheduler.name}.${this.reconcileWallet.name}`;
     const config = readWalletReconcileConfig();
