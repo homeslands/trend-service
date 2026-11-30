@@ -46,14 +46,18 @@ export class OrderScheduler {
     // chay sau `delay`, khi ham bao ngoai da tra ve tu lau, nen mot `await`
     // nem loi o day la `unhandledRejection` va Node **thoat ca tien trinh**.
     // Khuon `terminal` (`order.scheduler.ts`) va `card-order.subscriber.ts`.
-    const job = setTimeout(() => {
-      this.orderUtils.deleteOrder(orderSlug).catch((error) => {
+    const job = setTimeout(async () => {
+      // Khong ai await callback nay, nen mot loi DB (vi du read ECONNRESET)
+      // trong deleteOrder se thanh unhandled rejection va ha ca process.
+      try {
+        await this.orderUtils.deleteOrder(orderSlug);
+      } catch (error) {
         this.logger.error(
           `Error when deleting order ${orderSlug}: ${error?.message}`,
           error?.stack,
           context,
         );
-      });
+      }
     }, delay);
 
     this.schedulerRegistry.addTimeout(jobName, job);

@@ -233,6 +233,7 @@ export class ProductResponseDto extends BaseResponseDto {
       RoleEnum.Admin,
       RoleEnum.Manager,
       RoleEnum.Staff,
+      RoleEnum.Waiter,
     ],
   })
   saleQuantityHistory: number;

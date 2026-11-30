@@ -22,6 +22,8 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import {
+  BulkLockMenuItemsRequestDto,
+  BulkMenuItemsRequestDto,
   CreateMenuItemDto,
   GetMenuItemQueryDto,
   MenuItemResponseDto,
@@ -32,6 +34,8 @@ import { AppPaginatedResponseDto, AppResponseDto } from 'src/app/app.dto';
 import { Public } from 'src/auth/decorator/public.decorator';
 import { CurrentUser } from 'src/user/user.decorator';
 import { CurrentUserDto } from 'src/user/user.dto';
+import { HasRoles } from 'src/role/roles.decorator';
+import { RoleEnum } from 'src/role/role.enum';
 
 @Controller('menu-item')
 @ApiTags('Menu Item')
@@ -84,6 +88,62 @@ export class MenuItemController {
       timestamp: new Date().toISOString(),
       result,
     } as AppResponseDto<MenuItemResponseDto[]>;
+  }
+
+  // Bulk routes must be declared before ':slug' routes
+  @Patch('bulk/lock')
+  @HasRoles(
+    RoleEnum.Staff,
+    RoleEnum.Waiter,
+    RoleEnum.Manager,
+    RoleEnum.Admin,
+    RoleEnum.SuperAdmin,
+  )
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Lock or unlock many menu items of a menu' })
+  @ApiResponseWithType({
+    type: MenuItemResponseDto,
+    isArray: true,
+    description: 'Menu items updated successfully',
+  })
+  async bulkLock(
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    requestData: BulkLockMenuItemsRequestDto,
+  ) {
+    const result = await this.menuItemService.bulkLock(requestData);
+    return {
+      message: 'Menu items updated successfully',
+      statusCode: HttpStatus.OK,
+      timestamp: new Date().toISOString(),
+      result,
+    } as AppResponseDto<MenuItemResponseDto[]>;
+  }
+
+  @Delete('bulk')
+  @HasRoles(
+    RoleEnum.Staff,
+    RoleEnum.Waiter,
+    RoleEnum.Manager,
+    RoleEnum.Admin,
+    RoleEnum.SuperAdmin,
+  )
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete many menu items of a menu' })
+  @ApiBody({ type: BulkMenuItemsRequestDto })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Menu items deleted successfully',
+  })
+  async bulkRemove(
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    requestData: BulkMenuItemsRequestDto,
+  ) {
+    await this.menuItemService.bulkRemove(requestData);
+    return {
+      message: 'Menu items deleted successfully',
+      statusCode: HttpStatus.OK,
+      timestamp: new Date().toISOString(),
+    } as AppResponseDto<void>;
   }
 
   @Get()

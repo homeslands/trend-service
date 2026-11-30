@@ -4,6 +4,7 @@ import { IsNull, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import {
+  FORBIDDEN_PAYMENT_METHODS_BY_ROLE,
   ModeCancelQRBankTransfer,
   PaymentMethod,
   PaymentStatus,
@@ -11,6 +12,18 @@ import {
 import { BankTransferStrategy } from './strategy/bank-transfer.strategy';
 import { SystemConfigService } from 'src/system-config/system-config.service';
 import { SystemConfigKey } from 'src/system-config/system-config.constant';
+import { PointPaymentQr } from 'src/qr-payment/entity/point-payment-qr.entity';
+import { PointPaymentQrStatus } from 'src/qr-payment/qr-payment.constants';
+import { QrPaymentException } from 'src/qr-payment/qr-payment.exception';
+import { QrPaymentValidation } from 'src/qr-payment/qr-payment.validation';
+
+export function isPaymentMethodAllowedForRole(
+  role: string,
+  paymentMethod: string,
+): boolean {
+  const forbiddenMethods = FORBIDDEN_PAYMENT_METHODS_BY_ROLE[role] ?? [];
+  return !forbiddenMethods.includes(paymentMethod);
+}
 
 @Injectable()
 export class PaymentUtils {
@@ -51,6 +64,38 @@ export class PaymentUtils {
       this.logger.error(`Payment ${slug} not found`, context);
       return;
     }
+    if (payment.paymentMethod === PaymentMethod.POINT) {
+      // Cancel point payment QR. Conditional update waits for a QR being paid
+      // concurrently (row locked), so a completed QR is never overwritten.
+      const qrRepository =
+        this.paymentRepository.manager.getRepository(PointPaymentQr);
+      await qrRepository
+        .createQueryBuilder()
+        .update(PointPaymentQr)
+        .set({ status: PointPaymentQrStatus.CANCELLED })
+        .where('payment_column = :paymentId', { paymentId: payment.id })
+        .andWhere('status_column = :status', {
+          status: PointPaymentQrStatus.INITIATE,
+        })
+        .execute();
+      const completedQr = await qrRepository.findOne({
+        where: {
+          payment: { id: payment.id },
+          status: PointPaymentQrStatus.COMPLETED,
+        },
+      });
+      if (completedQr) {
+        // Abort caller (change payment method, update order, ...)
+        this.logger.warn(
+          `Payment ${slug} has been paid by point payment QR ${completedQr.slug}`,
+          context,
+        );
+        throw new QrPaymentException(
+          QrPaymentValidation.POINT_PAYMENT_QR_ALREADY_COMPLETED,
+        );
+      }
+    }
+
     if (payment.statusCode !== PaymentStatus.PENDING) {
       this.logger.error(`Payment ${slug} is not pending`, context);
       return;

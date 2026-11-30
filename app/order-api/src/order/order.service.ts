@@ -64,6 +64,7 @@ import {
 } from 'src/printer/printer.constants';
 import { PrinterJobResponseDto } from 'src/printer/printer.dto';
 import { PrinterProducer } from 'src/printer/printer.producer';
+import { QrPaymentService } from 'src/qr-payment/qr-payment.service';
 import { AccumulatedPointService } from 'src/accumulated-point/accumulated-point.service';
 import { GoogleMapConnectorClient } from 'src/google-map/google-map-connector.client';
 import { BranchException } from 'src/branch/branch.exception';
@@ -76,7 +77,7 @@ import {
   FeatureFlagSystems,
   FeatureSystemGroups,
 } from 'src/feature-flag-system/feature-flag-system.constant';
-import { checkUserRequirement } from 'src/auth/auth.utils';
+import { checkUserRequirement, isDefinedCustomer } from 'src/auth/auth.utils';
 import { UserActiveChecker } from 'src/external-services/shared-user-service/user-active.checker';
 import { NotificationUtils } from 'src/notification/notification.utils';
 import {
@@ -87,7 +88,9 @@ import { orderRef } from 'src/shared/constants/service-ref.constant';
 import { PaymentMethod } from 'src/payment/payment.constants';
 import { SharedUserServiceClient } from 'src/external-services/shared-user-service/shared-user-service.client';
 import { mergeOrderOwnerIdentity } from './order-owner-identity';
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 @Injectable()
+@LogAllMethods()
 export class OrderService {
   constructor(
     @InjectRepository(Order)
@@ -119,6 +122,7 @@ export class OrderService {
     private readonly notificationUtils: NotificationUtils,
     private readonly printerProducer: PrinterProducer,
     private readonly sharedUserServiceClient: SharedUserServiceClient,
+    private readonly qrPaymentService: QrPaymentService,
   ) {}
 
   async getMaxDistanceDelivery(branchSlug: string): Promise<number> {
@@ -1645,7 +1649,23 @@ export class OrderService {
       findOptionsWhere.createdAt = Between(options.startDate, options.endDate);
     }
 
+    // `findAndCount` voi 13 quan he, trong do ba la tap hop long nhau:
+    // orderItems, chefOrders va voucher.voucherProducts. Chien luoc mac dinh
+    // `join` gop tat ca vao mot SELECT va cac tap hop nhan nhau - mot don 20
+    // mon, 5 chef order, voucher gan 50 san pham la 5.000 dong cho MOT don,
+    // nen trang 10 don thanh 50.000 dong de tra ve 10 ban ghi. Cau COUNT cua
+    // findAndCount cung mang nguyen bo join do.
+    //
+    // Ngay 19/10 man hinh tong quan goi endpoint nay moi 5-12 giay. Moi lan
+    // mat 2,6 giay roi cham dan, den khi 20 cau cung `executing` mot luc, moi
+    // cau giu mot ket noi pool suot 28 phut. Pool can, moi request treo, nhung
+    // tien trinh van song nen healthcheck tinh van xanh va Swarm khong thay
+    // replica nao ca.
+    //
+    // OrderUtils.getOrder va getBulkOrders cung gap dung van de nay, nhung call
+    // site nay goi thang orderRepository nen phai dat rieng o day.
     const findManyOptions: FindManyOptions<Order> = {
+      relationLoadStrategy: 'query',
       where: findOptionsWhere,
       relations: {
         owner: true,
@@ -1816,7 +1836,10 @@ export class OrderService {
   async getOrderBySlug(slug: string): Promise<OrderResponseDto> {
     const context = `${OrderService.name}.${this.getOrderBySlug.name}`;
     // const order = await this.orderUtils.getOrder({ where: { slug } });
+    // Cung van de nhu getAllOrders: 13 quan he long nhau bi `join` nhan voi
+    // nhau. Call site nay cung goi thang orderRepository nen phai dat rieng.
     const order = await this.orderRepository.findOne({
+      relationLoadStrategy: 'query',
       where: { slug },
       relations: {
         payment: true,
@@ -1838,6 +1861,16 @@ export class OrderService {
         deliveryTo: true,
       },
     });
+    // orderUtils.getOrder nem ORDER_NOT_FOUND khi khong tim thay; doi sang
+    // findOne truc tiep thi mat phep kiem do. order null -> mapper tra ve null
+    // -> `orderDto.payment?.` van no, vi `?.` bao ve `payment` chu khong bao ve
+    // chinh `orderDto`. Ket qua la 500 thay vi 404, ma client coi 500 la loi
+    // tam thoi nen thu lai theo cap so nhan: ngay 19/10 mot slug duoc goi lai
+    // 5 lan trong 38 giay, va bon don khac nhau cung nhu vay trong 20 phut.
+    if (!order) {
+      throw new OrderException(OrderValidation.ORDER_NOT_FOUND);
+    }
+
     const orderDto = this.mapper.map(order, Order, OrderResponseDto);
     await mergeOrderOwnerIdentity(
       [order],
@@ -1848,6 +1881,13 @@ export class OrderService {
     );
     // const orderItems = this.getOrderItemsStatuses(orderDto);
     // orderDto.orderItems = orderItems;
+
+    // Point payment may be paid by another customer through a point payment QR
+    if (orderDto.payment?.paymentMethod === PaymentMethod.POINT) {
+      orderDto.payment.pointPaymentQr =
+        await this.qrPaymentService.getPointPaymentQrInfo(order.payment.id);
+    }
+
     return orderDto;
   }
 
@@ -1880,14 +1920,143 @@ export class OrderService {
   }
 
   async callCustomerToGetOrder(createdById: string, slug: string) {
-    const order = await this.orderUtils.getOrder({ where: { slug } });
-    if (!order) {
-      throw new OrderException(OrderValidation.ORDER_NOT_FOUND);
-    }
+    const order = await this.getOrderForCustomerNotification(slug);
 
     await this.notificationUtils.sendNotificationForCustomerToGetOrder(
       createdById,
       order,
     );
+  }
+
+  /**
+   * Chi lay dung cac cot ma callCustomerToGetOrder, completeOrder va
+   * NotificationUtils.sendNotificationForCustomerToGetOrder doc toi:
+   *   - order:  id, status (completeOrder) va slug, type, referenceNumber,
+   *             createdAt (noi dung + metadata thong bao)
+   *   - owner:  id (tim nguoi nhan), sharedUserId + role.name (isDefinedCustomer)
+   *             - buoc 9.7: trend khong con cot phonenumber (8.8), khach vang
+   *             lai nhan ra bang sharedUserId (buoc 2.6); thieu cot do thi
+   *             isDefaultCustomer NEM LOI.
+   *   - table, branch: slug, name (metadata thong bao)
+   * Ca bon quan he deu la mot-mot nen chi ra mot dong. Them truong moi vao
+   * thong bao thi phai them vao `select` o day, neu khong se nhan undefined.
+   *
+   * KHONG dung orderUtils.getOrder: ham do gop 17 quan he vao MOT cau SELECT
+   * bang join, trong do orderItems, invoice.invoiceItems,
+   * chefOrders.chefOrderItems, voucher.voucherProducts,
+   * voucher.voucherPaymentMethods va owner.userRequirements la cac tap hop doc
+   * lap nen so dong nhan voi nhau (xem ghi chu o getAllOrders). Don lon co
+   * voucher mat hon 10 giay, qua timeout 10 giay cua axios: client bao loi
+   * trong khi server van chay tiep va gui thong bao, nhan vien bam lai thi
+   * khach nhan them mot thong bao nua va pool giu them mot ket noi.
+   */
+  private async getOrderForCustomerNotification(slug: string): Promise<Order> {
+    const order = await this.orderRepository.findOne({
+      where: { slug },
+      relations: { owner: { role: true }, table: true, branch: true },
+      select: {
+        id: true,
+        slug: true,
+        status: true,
+        type: true,
+        referenceNumber: true,
+        createdAt: true,
+        owner: {
+          id: true,
+          sharedUserId: true,
+          role: { id: true, name: true },
+        },
+        table: { id: true, slug: true, name: true },
+        branch: { id: true, slug: true, name: true },
+      },
+    });
+    if (!order) {
+      throw new OrderException(OrderValidation.ORDER_NOT_FOUND);
+    }
+    return order;
+  }
+
+  /**
+   * Staff marks a paid order as completed, then calls the customer to get it
+   * with the same notification as callCustomerToGetOrder.
+   * @param {string} completedById The id of the staff completing the order
+   * @param {string} slug The slug of the order
+   * @throws {OrderException} If order is not found or is not paid / shipping
+   */
+  async completeOrder(completedById: string, slug: string): Promise<void> {
+    const context = `${OrderService.name}.${this.completeOrder.name}`;
+    const completableStatuses: string[] = [
+      OrderStatus.PAID,
+      OrderStatus.SHIPPING,
+    ];
+
+    const order = await this.getOrderForCustomerNotification(slug);
+    if (!completableStatuses.includes(order.status)) {
+      this.logger.warn(
+        `Order ${slug} is ${order.status}, only paid or shipping orders can be completed`,
+        context,
+      );
+      throw new OrderException(OrderValidation.ORDER_CAN_NOT_BE_COMPLETED);
+    }
+
+    // Dieu kien status nam ngay trong cau UPDATE chu khong chi o phep kiem
+    // phia tren: hai nhan vien bam cung luc, hoac don bi doi trang thai giua
+    // luc doc va luc ghi, thi chi mot lan thanh cong va khach chi nhan mot
+    // thong bao.
+    const { affected } = await this.orderRepository.update(
+      { id: order.id, status: In(completableStatuses) },
+      { status: OrderStatus.COMPLETED },
+    );
+    if (!affected) {
+      this.logger.warn(
+        `Order ${slug} changed status before it could be completed`,
+        context,
+      );
+      throw new OrderException(OrderValidation.ORDER_CAN_NOT_BE_COMPLETED);
+    }
+    order.status = OrderStatus.COMPLETED;
+    this.logger.log(
+      `Order ${slug} has been completed by user ${completedById}`,
+      context,
+    );
+
+    // Khong tra lai don day du: client chi can biet thanh cong hay khong roi
+    // tu lam moi danh sach / goi GET /orders/:slug neu can chi tiet.
+    await this.notifyCustomerToGetCompletedOrder(completedById, order);
+  }
+
+  /**
+   * Don da chuyen sang completed truoc khi goi ham nay, nen loi o day chi
+   * duoc ghi log: neu nem ra thi nhan vien thay bao loi va bam lai, trong khi
+   * don thuc ra da hoan thanh.
+   */
+  private async notifyCustomerToGetCompletedOrder(
+    completedById: string,
+    order: Order,
+  ) {
+    const context = `${OrderService.name}.${this.notifyCustomerToGetCompletedOrder.name}`;
+
+    // Khach vang lai (default-customer) hoac don khong gan voi tai khoan khach
+    // thi khong co ai de nhan; sendNotificationForCustomerToGetOrder se nem
+    // RECEIVER_NOT_FOUND cho truong hop nay, nen bo qua tu dau.
+    if (!order.owner || !isDefinedCustomer(order.owner)) {
+      this.logger.log(
+        `Order ${order.slug} has no registered customer, skip notification`,
+        context,
+      );
+      return;
+    }
+
+    try {
+      await this.notificationUtils.sendNotificationForCustomerToGetOrder(
+        completedById,
+        order,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Order ${order.slug} completed but customer notification failed: ${(error as Error)?.message}`,
+        context,
+      );
+    }
   }
 }

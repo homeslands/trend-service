@@ -7,6 +7,7 @@ import { LessThan, LessThanOrEqual, Repository } from 'typeorm';
 import { CampaignStatus } from './campaign.constants';
 // import { CampaignService } from './campaign.service';
 import { Campaign } from './entity/campaign.entity';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class CampaignScheduler {
@@ -22,6 +23,7 @@ export class CampaignScheduler {
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE)
+  @LogMethod()
   async syncCampaignStatuses(): Promise<void> {
     const context = `${CampaignScheduler.name}.${this.syncCampaignStatuses.name}`;
     const now = new Date();
@@ -58,6 +60,7 @@ export class CampaignScheduler {
   // trend. Tránh chạy song song hai luồng USER_BIRTHDAY.
   /*
   @Cron(CronExpression.EVERY_DAY_AT_1AM)
+  @LogMethod()
   async handleBirthdayCampaigns(): Promise<void> {
     const context = `${CampaignScheduler.name}.${this.handleBirthdayCampaigns.name}`;
     const today = new Date();

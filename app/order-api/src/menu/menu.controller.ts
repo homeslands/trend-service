@@ -15,6 +15,8 @@ import { MenuService } from './menu.service';
 import { Public } from 'src/auth/decorator/public.decorator';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  CloneMenuRequestDto,
+  CopyMenuItemsRequestDto,
   CreateMenuDto,
   GetAllMenuQueryRequestDto,
   GetMenuRequestDto,
@@ -25,6 +27,8 @@ import { ApiResponseWithType } from 'src/app/app.decorator';
 import { AppPaginatedResponseDto, AppResponseDto } from 'src/app/app.dto';
 import { CurrentUserDto } from 'src/user/user.dto';
 import { CurrentUser } from 'src/user/user.decorator';
+import { HasRoles } from 'src/role/roles.decorator';
+import { RoleEnum } from 'src/role/role.enum';
 
 @ApiTags('Menu')
 @Controller('menu')
@@ -116,6 +120,53 @@ export class MenuController {
     return {
       message: 'The new menu was created successfully',
       statusCode: HttpStatus.CREATED,
+      timestamp: new Date().toISOString(),
+      result,
+    } as AppResponseDto<MenuResponseDto>;
+  }
+
+  @Post(':slug/clone')
+  @HasRoles(RoleEnum.Manager, RoleEnum.Admin, RoleEnum.SuperAdmin)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Clone menu to target dates' })
+  @ApiResponseWithType({
+    status: HttpStatus.CREATED,
+    description: 'The menu was cloned successfully',
+    type: MenuResponseDto,
+    isArray: true,
+  })
+  async cloneMenu(
+    @Param('slug') slug: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    requestData: CloneMenuRequestDto,
+  ) {
+    const result = await this.menuService.cloneMenu(slug, requestData);
+    return {
+      message: 'The menu was cloned successfully',
+      statusCode: HttpStatus.CREATED,
+      timestamp: new Date().toISOString(),
+      result,
+    } as AppResponseDto<MenuResponseDto[]>;
+  }
+
+  @Post(':slug/copy-items')
+  @HasRoles(RoleEnum.Manager, RoleEnum.Admin, RoleEnum.SuperAdmin)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Copy menu items from another menu' })
+  @ApiResponseWithType({
+    status: HttpStatus.OK,
+    description: 'The menu items were copied successfully',
+    type: MenuResponseDto,
+  })
+  async copyMenuItems(
+    @Param('slug') slug: string,
+    @Body(new ValidationPipe({ transform: true, whitelist: true }))
+    requestData: CopyMenuItemsRequestDto,
+  ) {
+    const result = await this.menuService.copyMenuItems(slug, requestData);
+    return {
+      message: 'The menu items were copied successfully',
+      statusCode: HttpStatus.OK,
       timestamp: new Date().toISOString(),
       result,
     } as AppResponseDto<MenuResponseDto>;

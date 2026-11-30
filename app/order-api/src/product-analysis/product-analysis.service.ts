@@ -33,15 +33,21 @@ import * as _ from 'lodash';
 import { TransactionManagerService } from 'src/db/transaction-manager.service';
 import { ProductAnalysisUtils } from './product-analysis.utils';
 import { plainToInstance } from 'class-transformer';
-import { ProductAnalysisTypeQuery } from './product-analysis.constants';
+import {
+  MAX_REFRESH_RANGE_IN_DAYS,
+  ProductAnalysisTypeQuery,
+} from './product-analysis.constants';
 import { DistributeLockJobKey, QueueRegisterKey } from 'src/app/app.constants';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import Redlock from 'redlock';
 import ExcelJS from 'exceljs';
 import { FileService } from 'src/file/file.service';
+import { guardOrphanRejections } from 'src/helper';
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 
 @Injectable()
+@LogAllMethods()
 export class ProductAnalysisService {
   constructor(
     @InjectRepository(ProductAnalysis)
@@ -356,6 +362,24 @@ export class ProductAnalysisService {
       );
     }
 
+    // Endpoint nay la @Public() va truoc day nhan khoang ngay BAT KY. Chi phi
+    // cua no tang theo do dai khoang (mot promise cho tung ngay x tung san
+    // pham), nen mot request voi startDate tu nam 2020 la du lam can pool
+    // MySQL va day heap len tran. Chan tai nguon thay vi cho timeout.
+    const rangeInDays = moment(requestData.endDate).diff(
+      moment(requestData.startDate),
+      'days',
+    );
+    if (rangeInDays > MAX_REFRESH_RANGE_IN_DAYS) {
+      this.logger.warn(
+        `${ProductAnalysisValidation.REFRESH_RANGE_EXCEED_MAX_DAYS.message} (requested ${rangeInDays} days)`,
+        context,
+      );
+      throw new ProductAnalysisException(
+        ProductAnalysisValidation.REFRESH_RANGE_EXCEED_MAX_DAYS,
+      );
+    }
+
     this.logger.log(
       `Start refreshing product analysis from ${requestData.startDate} to ${requestData.endDate}`,
       context,
@@ -476,6 +500,8 @@ export class ProductAnalysisService {
               }
             },
           );
+          // Khong de promise nao mo coi trong khoang cho Promise.all ben duoi.
+          guardOrphanRejections(productAnalysesByProductPromise);
 
           const productAnalysesByProduct = await Promise.all(
             productAnalysesByProductPromise,
@@ -489,6 +515,8 @@ export class ProductAnalysisService {
           return productAnalysesByProduct;
         },
       );
+      // Khong de promise nao mo coi trong khoang cho Promise.all ben duoi.
+      guardOrphanRejections(productAnalysesPromise);
 
       await this.transactionManagerService.execute<void>(
         async (manager) => {

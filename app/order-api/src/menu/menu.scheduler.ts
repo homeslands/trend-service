@@ -16,6 +16,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { DistributeLockJobKey, QueueRegisterKey } from 'src/app/app.constants';
 import Redlock from 'redlock';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class MenuScheduler {
@@ -33,6 +34,7 @@ export class MenuScheduler {
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_1AM, { name: GENERATE_MENU_JOB })
+  @LogMethod()
   async generateMenu() {
     const context = `${MenuScheduler.name}.${this.generateMenu.name}`;
     const today = new Date(moment().format('YYYY-MM-DD'));
@@ -189,6 +191,7 @@ export class MenuScheduler {
   }
 
   @Cron(CronExpression.EVERY_DAY_AT_1AM)
+  @LogMethod()
   async updateDayIndex() {
     const context = `${MenuScheduler.name}.${this.updateDayIndex.name}`;
     this.logger.log(`Updating day index for menus without day index`, context);

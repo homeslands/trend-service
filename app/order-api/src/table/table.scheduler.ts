@@ -7,6 +7,7 @@ import { Table } from './table.entity';
 import { TableStatus } from './table.constant';
 import * as _ from 'lodash';
 import { TableValidation } from './table.validation';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class TableScheduler {
@@ -17,6 +18,7 @@ export class TableScheduler {
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
+  @LogMethod()
   async clearReservedTable() {
     const context = `${TableScheduler.name}.${this.clearReservedTable.name}`;
     const tables = await this.tableRepository.find({

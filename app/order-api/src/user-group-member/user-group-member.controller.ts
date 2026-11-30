@@ -81,6 +81,7 @@ export class UserGroupMemberController {
   @Get()
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Manager,
     RoleEnum.Admin,
     RoleEnum.SuperAdmin,
@@ -109,6 +110,7 @@ export class UserGroupMemberController {
   @Get(':slug')
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Manager,
     RoleEnum.Admin,
     RoleEnum.SuperAdmin,

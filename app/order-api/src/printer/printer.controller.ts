@@ -25,6 +25,7 @@ export class PrinterController {
   @Get('events')
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,

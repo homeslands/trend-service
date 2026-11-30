@@ -14,6 +14,10 @@ import { PromotionUtils } from 'src/promotion/promotion.utils';
 import { Promotion } from 'src/promotion/promotion.entity';
 import { ApplicablePromotion } from 'src/applicable-promotion/applicable-promotion.entity';
 import { ProductChefArea } from 'src/product-chef-area/product-chef-area.entity';
+import { RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { ROLES_KEY } from 'src/role/roles.decorator';
+import { RoleEnum } from 'src/role/role.enum';
 
 describe('MenuItemController', () => {
   let controller: MenuItemController;
@@ -69,4 +73,36 @@ describe('MenuItemController', () => {
   it('should be defined', () => {
     expect(controller).toBeDefined();
   });
+
+  it.each(['bulkLock', 'bulkRemove'] as const)(
+    'should only allow staff, waiter, manager, admin and super admin to call %s',
+    (method) => {
+      const roles = Reflect.getMetadata(
+        ROLES_KEY,
+        MenuItemController.prototype[method],
+      );
+      expect(roles).toEqual([
+        RoleEnum.Staff,
+        RoleEnum.Waiter,
+        RoleEnum.Manager,
+        RoleEnum.Admin,
+        RoleEnum.SuperAdmin,
+      ]);
+    },
+  );
+
+  it.each([
+    ['bulkLock', RequestMethod.PATCH, 'bulk/lock', 'update'],
+    ['bulkRemove', RequestMethod.DELETE, 'bulk', 'remove'],
+  ] as const)(
+    'should map %s to its route before the :slug route',
+    (method, requestMethod, path, slugMethod) => {
+      const handler = MenuItemController.prototype[method];
+      expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(requestMethod);
+      expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(path);
+      // Routes are registered in declaration order
+      const methods = Object.getOwnPropertyNames(MenuItemController.prototype);
+      expect(methods.indexOf(method)).toBeLessThan(methods.indexOf(slugMethod));
+    },
+  );
 });

@@ -5,6 +5,7 @@ import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import { catchError, from, retry, tap } from 'rxjs';
 import { DbException } from './db.exception';
 import { DbValidation } from './db.validation';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class DbScheduler {
@@ -14,6 +15,7 @@ export class DbScheduler {
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_1AM)
+  @LogMethod()
   async handleCron() {
     const context = `${DbScheduler.name}.${this.handleCron.name}`;
     this.logger.log(`Start backup database`, context);

@@ -94,14 +94,21 @@ export class CardOrderSubscriber
     // bat ho, ma `handleCancel` nem loi theo dung thiet ke khi don da bi xoa
     // hoac khong con `pending`. De nguyen thi thanh unhandled rejection va
     // Node 18 giet ca tien trinh (da xay ra that 04/09/2026).
-    const timeoutId = setTimeout(() => {
-      this.handleCancel(entity.slug).catch((error) => {
+    const timeoutId = setTimeout(async () => {
+      // Callback cua setTimeout khong co ai goi, nen moi throw o day deu
+      // thanh unhandled rejection cap process -> Node exit 1. Va handleCancel
+      // throw o hai nhanh HOAN TOAN BINH THUONG: card order khong con ton tai,
+      // hoac da duoc thanh toan nen status khac PENDING. Tuc la chi can khach
+      // tra tien truoc khi timeout huy no la ca process chet.
+      try {
+        await this.handleCancel(entity.slug);
+      } catch (error) {
         this.logger.error(
           `Error when cancelling card order ${entity.slug}: ${error?.message}`,
           error?.stack,
           context,
         );
-      });
+      }
     }, delay);
 
     if (!job) {

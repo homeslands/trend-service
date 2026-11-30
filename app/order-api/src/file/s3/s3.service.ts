@@ -10,6 +10,7 @@ import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { File } from '../file.entity';
 import pLimit from 'p-limit';
+import { guardOrphanRejections } from 'src/helper';
 
 @Injectable()
 export class S3Service {
@@ -151,6 +152,8 @@ export class S3Service {
 
       return key;
     });
+    // Khong de promise nao mo coi trong khoang cho Promise.all ben duoi.
+    guardOrphanRejections(uploads);
 
     return Promise.all(uploads);
   }

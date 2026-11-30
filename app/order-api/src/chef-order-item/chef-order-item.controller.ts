@@ -53,6 +53,7 @@ export class ChefOrderItemController {
   @HasRoles(
     RoleEnum.Chef,
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Manager,
     RoleEnum.Admin,
     RoleEnum.SuperAdmin,

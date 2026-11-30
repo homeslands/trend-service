@@ -29,6 +29,7 @@ import { ChefOrderResponseDto } from 'src/chef-order/chef-order.dto';
 import { RoleResponseDto } from 'src/role/role.dto';
 import { PrinterJobResponseDto } from 'src/printer/printer.dto';
 import { AddressResponseDto } from 'src/google-map/dto/google-map.response.dto';
+import { PointPaymentQrInfoResponseDto } from 'src/qr-payment/qr-payment.dto';
 
 export class CreateOrderRequestDto {
   @AutoMap()
@@ -202,6 +203,10 @@ export class OrderPaymentResponseDto extends BaseResponseDto {
 
   @AutoMap()
   qrCode?: string;
+
+  // Only set when the point payment is made through a point payment QR
+  @ApiProperty({ required: false, type: PointPaymentQrInfoResponseDto })
+  pointPaymentQr?: PointPaymentQrInfoResponseDto;
 }
 
 export class OrderTableResponseDto extends BaseResponseDto {

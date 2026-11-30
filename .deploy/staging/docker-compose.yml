@@ -31,6 +31,12 @@ services:
       NODE_ENV: ${NODE_ENV}
       PORT: ${PORT}
       VERSION: ${VERSION}
+      # 'info' giu nguyen hanh vi cu. Dat 'debug' de bat BEGIN/END cua
+      # LogMethod khi can truy vet; nho rang log se nhieu hon han.
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Method hoac request chay lau hon so nay (ms) duoc ghi o muc `log` nen
+      # LUON hien, khong can bat debug. Dat 0 de ghi lai MOI lan goi.
+      LOG_SLOW_MS: ${LOG_SLOW_MS:-1000}
 
       # Database
       DATABASE_USERNAME: ${DATABASE_USERNAME}

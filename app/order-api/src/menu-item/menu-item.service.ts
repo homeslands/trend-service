@@ -6,6 +6,8 @@ import { Mapper } from '@automapper/core';
 import { InjectMapper } from '@automapper/nestjs';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import {
+  BulkLockMenuItemsRequestDto,
+  BulkMenuItemsRequestDto,
   CreateMenuItemDto,
   GetMenuItemQueryDto,
   MenuItemResponseDto,
@@ -206,8 +208,7 @@ export class MenuItemService {
   ): Promise<AppPaginatedResponseDto<MenuItemResponseDto>> {
     // for public user, customer, only show non-gift products
     const hideRestrictedProducts =
-      !currentUserDto.scope ||
-      currentUserDto.scope?.role === RoleEnum.Customer;
+      !currentUserDto.scope || currentUserDto.scope?.role === RoleEnum.Customer;
     return this.findAllMenuItems(query, hideRestrictedProducts);
   }
 
@@ -435,5 +436,109 @@ export class MenuItemService {
     this.logger.log(`Menu item removed: ${menuItem.id}`, context);
 
     return menuItem;
+  }
+
+  /**
+   * Lock or unlock many menu items of a menu at once.
+   * All or nothing: every slug must be a menu item of the menu.
+   *
+   * @param {BulkLockMenuItemsRequestDto} requestData Menu slug, menu item slugs and the lock status
+   * @returns {Promise<MenuItemResponseDto[]>} The menu items after updated
+   * @throws {MenuException} Menu not found
+   * @throws {MenuItemException} Menu items not in the menu or saving failed
+   */
+  async bulkLock(
+    requestData: BulkLockMenuItemsRequestDto,
+  ): Promise<MenuItemResponseDto[]> {
+    const context = `${MenuItemService.name}.${this.bulkLock.name}`;
+
+    const menuItems = await this.findMenuItemsInMenu(requestData, context);
+    menuItems.forEach((item) => (item.isLocked = requestData.isLocked));
+
+    let savedItems: MenuItem[];
+    try {
+      // Saving many entities runs in one transaction
+      savedItems = await this.menuItemRepository.save(menuItems);
+    } catch (error) {
+      this.logger.error(
+        `Error locking menu items: ${error.message}`,
+        error.stack,
+        context,
+      );
+      throw new MenuItemException(MenuItemValidation.LOCK_MENU_ITEMS_FAILED);
+    }
+    this.logger.log(
+      `${menuItems.length} menu items of menu ${requestData.menuSlug} ${requestData.isLocked ? 'locked' : 'unlocked'}`,
+      context,
+    );
+
+    return this.mapper.mapArray(savedItems, MenuItem, MenuItemResponseDto);
+  }
+
+  /**
+   * Delete many menu items of a menu at once (hard delete, same as removing one menu item).
+   * All or nothing: every slug must be a menu item of the menu.
+   *
+   * @param {BulkMenuItemsRequestDto} requestData Menu slug and menu item slugs
+   * @throws {MenuException} Menu not found
+   * @throws {MenuItemException} Menu items not in the menu or deleting failed
+   */
+  async bulkRemove(requestData: BulkMenuItemsRequestDto): Promise<void> {
+    const context = `${MenuItemService.name}.${this.bulkRemove.name}`;
+
+    const menuItems = await this.findMenuItemsInMenu(requestData, context);
+
+    try {
+      // Removing many entities runs in one transaction
+      await this.menuItemRepository.remove(menuItems);
+    } catch (error) {
+      this.logger.error(
+        `Error deleting menu items: ${error.message}`,
+        error.stack,
+        context,
+      );
+      throw new MenuItemException(MenuItemValidation.DELETE_MENU_ITEMS_FAILED);
+    }
+    this.logger.log(
+      `${menuItems.length} menu items of menu ${requestData.menuSlug} deleted`,
+      context,
+    );
+  }
+
+  /**
+   * Find menu items of a menu by slugs, duplicated slugs are counted once
+   * @throws {MenuException} Menu not found
+   * @throws {MenuItemException} Some slugs are not menu items of the menu
+   */
+  private async findMenuItemsInMenu(
+    requestData: BulkMenuItemsRequestDto,
+    context: string,
+  ): Promise<MenuItem[]> {
+    const menu = await this.menuRepository.findOne({
+      where: { slug: requestData.menuSlug },
+      relations: ['menuItems.product', 'menuItems.promotion'],
+    });
+    if (!menu) {
+      this.logger.warn(`Menu ${requestData.menuSlug} not found`, context);
+      throw new MenuException(MenuValidation.MENU_NOT_FOUND);
+    }
+
+    const menuItemBySlug = new Map(
+      (menu.menuItems ?? []).map((item) => [item.slug, item]),
+    );
+    const uniqueSlugs = _.uniq(requestData.menuItemSlugs);
+    const missingSlugs = uniqueSlugs.filter(
+      (slug) => !menuItemBySlug.has(slug),
+    );
+    if (!_.isEmpty(missingSlugs)) {
+      const message = `${MenuItemValidation.MENU_ITEMS_NOT_IN_MENU.message}: ${missingSlugs.join(', ')}`;
+      this.logger.warn(`${message} (menu ${requestData.menuSlug})`, context);
+      throw new MenuItemException(
+        MenuItemValidation.MENU_ITEMS_NOT_IN_MENU,
+        message,
+      );
+    }
+
+    return uniqueSlugs.map((slug) => menuItemBySlug.get(slug));
   }
 }

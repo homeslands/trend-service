@@ -32,8 +32,10 @@ import {
 } from 'src/shared/constants/service-ref.constant';
 import { SharedUserServiceClient } from 'src/external-services/shared-user-service/shared-user-service.client';
 import { PaymentMethod } from 'src/payment/payment.constants';
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 
 @Injectable()
+@LogAllMethods()
 export class OrderUtils {
   constructor(
     @Inject(WINSTON_MODULE_NEST_PROVIDER) private readonly logger: Logger,

@@ -307,7 +307,7 @@ export async function reconcileWallet(
       findings.push({
         kind: 'MISSING_DEBIT',
         key,
-        detail: `order ${o.slug} was paid with ${o.amount} xu but shared-user has no debit under this key (customer ${o.sharedUserId})`,
+        detail: `order ${o.slug} was paid with ${o.amount} xu but shared-user has no debit under this key (owner ${o.sharedUserId}; an order paid through a point payment QR is debited from its payer)`,
       });
     }
   }

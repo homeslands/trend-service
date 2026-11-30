@@ -16,6 +16,7 @@ import {
   SYNC_USERS_FAST_GRID_WINDOW_MINUTES,
   SYNC_USERS_WIDE_GRID_WINDOW_HOURS,
 } from './user.constant';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class UserScheduler {
@@ -33,6 +34,7 @@ export class UserScheduler {
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
+  @LogMethod()
   async updateUserRole() {
     const context = `${UserScheduler.name}.${this.updateUserRole.name}`;
     this.logger.log(`Update user role`, context);
@@ -127,6 +129,7 @@ export class UserScheduler {
   // de khong roi nguoi o dung bien cua so: do tre dong ho, giao dich commit
   // cham.
   @Cron(CronExpression.EVERY_10_MINUTES)
+  @LogMethod()
   async syncRecentlyRegisteredUsersFast() {
     const context = `${UserScheduler.name}.${this.syncRecentlyRegisteredUsersFast.name}`;
 
@@ -170,6 +173,7 @@ export class UserScheduler {
   // LUOI RONG. Giu nguyen chu ky 2h sang cua job cu, chi noi cua so tu
   // "ca ngay hom qua" thanh 48 gio.
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
+  @LogMethod()
   async syncRecentlyRegisteredUsers() {
     const context = `${UserScheduler.name}.${this.syncRecentlyRegisteredUsers.name}`;
 

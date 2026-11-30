@@ -50,6 +50,7 @@ export const CUSTOM_PRICE_ORDER_CANNOT_ADD_ITEM =
   'CUSTOM_PRICE_ORDER_CANNOT_ADD_ITEM';
 export const CUSTOM_PRICE_ORDER_CANNOT_CHANGE_QUANTITY =
   'CUSTOM_PRICE_ORDER_CANNOT_CHANGE_QUANTITY';
+export const ORDER_CAN_NOT_BE_COMPLETED = 'ORDER_CAN_NOT_BE_COMPLETED';
 
 export type TOrderErrorCodeKey =
   | typeof OWNER_NOT_FOUND
@@ -90,7 +91,8 @@ export type TOrderErrorCodeKey =
   | typeof CUSTOM_PRICE_MUST_BE_GREATER_THAN_ZERO
   | typeof CUSTOM_PRICE_ORDER_QUANTITY_MUST_BE_ONE
   | typeof CUSTOM_PRICE_ORDER_CANNOT_ADD_ITEM
-  | typeof CUSTOM_PRICE_ORDER_CANNOT_CHANGE_QUANTITY;
+  | typeof CUSTOM_PRICE_ORDER_CANNOT_CHANGE_QUANTITY
+  | typeof ORDER_CAN_NOT_BE_COMPLETED;
 
 export type TOrderErrorCode = Record<TOrderErrorCodeKey, TErrorCodeValue>;
 
@@ -191,5 +193,9 @@ export const OrderValidation: TOrderErrorCode = {
   CUSTOM_PRICE_ORDER_CANNOT_CHANGE_QUANTITY: createErrorCode(
     1010038,
     'Cannot change quantity of a custom price product order item',
+  ),
+  ORDER_CAN_NOT_BE_COMPLETED: createErrorCode(
+    1010039,
+    'Only paid or shipping orders can be completed',
   ),
 };
