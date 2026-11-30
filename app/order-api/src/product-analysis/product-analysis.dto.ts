@@ -4,7 +4,10 @@ import { Transform, Type } from 'class-transformer';
 import { IsEnum, IsNotEmpty, IsOptional, Max, Min } from 'class-validator';
 import { BranchResponseDto } from 'src/branch/branch.dto';
 import { ProductResponseDto } from 'src/product/product.dto';
-import { ProductAnalysisTypeQuery } from './product-analysis.constants';
+import {
+  MAX_REFRESH_RANGE_IN_DAYS,
+  ProductAnalysisTypeQuery,
+} from './product-analysis.constants';
 
 export class ProductAnalysisQueryDto {
   @AutoMap()
@@ -117,7 +120,11 @@ export class ProductAnalysisResponseDto {
 
 export class RefreshSpecificRangeProductAnalysisQueryDto {
   @AutoMap()
-  @ApiProperty({ required: true, example: '2024-12-26' })
+  @ApiProperty({
+    required: true,
+    example: '2024-12-26',
+    description: `Start date. The range from startDate to endDate must not exceed ${MAX_REFRESH_RANGE_IN_DAYS} days`,
+  })
   @IsNotEmpty({
     message: 'Start date is not empty',
   })
@@ -125,7 +132,11 @@ export class RefreshSpecificRangeProductAnalysisQueryDto {
   startDate: Date;
 
   @AutoMap()
-  @ApiProperty({ required: true, example: '2024-12-27' })
+  @ApiProperty({
+    required: true,
+    example: '2024-12-27',
+    description: `End date. The range from startDate to endDate must not exceed ${MAX_REFRESH_RANGE_IN_DAYS} days`,
+  })
   @IsNotEmpty({
     message: 'End date is not empty',
   })

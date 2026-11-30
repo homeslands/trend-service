@@ -27,8 +27,10 @@ import { RevenueException } from './revenue.exception';
 import { TransactionManagerService } from 'src/db/transaction-manager.service';
 import moment from 'moment';
 import { BranchRevenue } from 'src/branch-revenue/branch-revenue.entity';
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 
 @Injectable()
+@LogAllMethods()
 export class RevenueService {
   constructor(
     @InjectRepository(Revenue)

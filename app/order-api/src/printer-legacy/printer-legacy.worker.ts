@@ -23,6 +23,7 @@ import { TransactionManagerService } from 'src/db/transaction-manager.service';
 import { PrinterJobQueryResponseDto } from 'src/printer/printer.dto';
 import { Order } from 'src/order/order.entity';
 import { PrinterEventUtils } from 'src/printer/printer-event/printer-event.utils';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class PrinterLegacyWorker implements OnModuleInit {
@@ -98,6 +99,7 @@ export class PrinterLegacyWorker implements OnModuleInit {
   }
 
   @Cron('*/2 * * * * *')
+  @LogMethod()
   async handlePrintJob() {
     const context = `${PrinterLegacyWorker.name}.${this.handlePrintJob.name}`;
 

@@ -52,6 +52,7 @@ import { ACBConnectorConfig } from 'src/acb-connector/acb-connector.entity';
 import { ACBConnectorModule } from 'src/acb-connector/acb-connector.module';
 import { PrinterJob } from 'src/printer/entity/printer-job.entity';
 import { PrinterModule } from 'src/printer/printer.module';
+import { QrPaymentModule } from 'src/qr-payment/qr-payment.module';
 import { AccumulatedPointService } from 'src/accumulated-point/accumulated-point.service';
 import { GoogleMapConnectorClient } from 'src/google-map/google-map-connector.client';
 import { HttpModule } from '@nestjs/axios';
@@ -102,6 +103,7 @@ import { NotificationLanguageService } from 'src/notification/language/notificat
     ACBConnectorModule,
     HttpModule,
     PrinterModule,
+    QrPaymentModule,
   ],
   controllers: [OrderController],
   providers: [

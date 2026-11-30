@@ -8,9 +8,65 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 // import { otelSDK } from './otel';
 import { sessionConfig } from './config/session.config';
 import { Transport, MicroserviceOptions } from '@nestjs/microservices';
+import { inspect } from 'util';
+import { isAxiosError } from 'axios';
+
+// Truoc day process chet lang le: khong co bay nao nen moi lan unhandled
+// rejection la Swarm tao task moi, khong de lai dau vet nao de truy nguyen.
+// Giu nguyen hanh vi (exit 1 -> restart_policy on-failure) nhung ghi log truoc.
+//
+// Dung inspect cho MOI loai loi, ke ca Error. `error.stack` chi co ten, message
+// va cac dong `at`, nen mat het thuoc tinh rieng nhu `query`, `parameters`,
+// `code` cua QueryFailedError - ma chinh dong `query:` trong dump mac dinh cua
+// Node da chi ra product-analysis.service.ts:437 ngay 16/10. inspect in ca stack
+// lan cac thuoc tinh do. Khong dung JSON.stringify: object co tham chieu vong -
+// object cua driver DB hay response cua axios la hai vi du thuong gap - se lam
+// no nem loi ngay ben trong chinh cai bay nay, va nguyen nhan mat luon.
+// depth: 3 chan viec in ra mot object khong lo.
+//
+// Thoat ngay, khong hen gio: ConsoleLogger cua Nest ghi thang ra process.stderr,
+// ma ghi vao pipe tren Linux la dong bo, nen dong log da roi khoi tien trinh
+// truoc khi process.exit duoc goi. Cho them chi de tien trinh chay tiep trong
+// trang thai Node coi la da hong - timer van no, callback I/O van chay. Neu sau
+// nay gan transport bat dong bo (Loki, OTel) thi flush co chu dich bang
+// shutdown(), dung quay lai dat mot khoang timeout doan mo.
+function installCrashLogging(logger: Logger) {
+  process.on('unhandledRejection', (reason) => {
+    logger.error(`FATAL unhandledRejection: ${describeCrash(reason)}`);
+    process.exit(1);
+  });
+  process.on('uncaughtException', (error) => {
+    logger.error(`FATAL uncaughtException: ${describeCrash(error)}`);
+    process.exit(1);
+  });
+}
+
+// Loi axios mang theo config.headers (Authorization, token cua connector) va ca
+// request goc; inspect se in nguyen token ra log, ke ca o depth mac dinh 2 cua
+// Node. Voi loi axios chi giu nhung gi can de chan doan. Loi cua mysql2 va
+// QueryFailedError khong mang theo config ket noi nen van in day du.
+function describeCrash(value: unknown): string {
+  if (isAxiosError(value)) {
+    // Stack in truoc nhu mot loi binh thuong (dong dau da co ten va message);
+    // de no trong object thi inspect in thanh chuoi co \n va dau + rat kho doc.
+    const details = inspect(
+      {
+        code: value.code,
+        method: value.config?.method,
+        // Bo query string: co the mang token hay api key.
+        url: value.config?.url?.split('?')[0],
+        status: value.response?.status,
+      },
+      { depth: 3 },
+    );
+    return `${value.stack}\n${details}`;
+  }
+  return inspect(value, { depth: 3 });
+}
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
+  installCrashLogging(logger);
   // otelSDK.start();
   // rawBody: true - can thiet de InternalApiGuard tinh lai chu ky HMAC tu
   // dung rawBody, tranh sai lech do JSON re-serialize khac thu tu field.

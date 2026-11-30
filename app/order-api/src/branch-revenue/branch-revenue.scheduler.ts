@@ -25,6 +25,7 @@ import { DistributeLockJobKey, QueueRegisterKey } from 'src/app/app.constants';
 import { Queue } from 'bullmq';
 import { InjectQueue } from '@nestjs/bullmq';
 import Redlock from 'redlock';
+import { LogMethod } from 'src/helper/log-method.decorator';
 @Injectable()
 export class BranchRevenueScheduler {
   constructor(
@@ -349,6 +350,7 @@ export class BranchRevenueScheduler {
   // }
 
   @Cron(CronExpression.EVERY_DAY_AT_1AM)
+  @LogMethod()
   async refreshBranchRevenueAnyWhen() {
     const context = `${BranchRevenue.name}.${this.refreshBranchRevenueAnyWhen.name}`;
 

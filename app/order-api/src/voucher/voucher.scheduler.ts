@@ -18,6 +18,7 @@ import _ from 'lodash';
 import moment from 'moment';
 import { SystemConfigService } from 'src/system-config/system-config.service';
 import { SystemConfigKey } from 'src/system-config/system-config.constant';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class VoucherScheduler {
@@ -41,6 +42,7 @@ export class VoucherScheduler {
   }
 
   @Cron(CronExpression.EVERY_MINUTE)
+  @LogMethod()
   async handleActiveVouchers() {
     const context = `${VoucherScheduler.name}.${this.handleActiveVouchers.name}`;
 
@@ -107,6 +109,7 @@ export class VoucherScheduler {
   }
 
   @Cron(CronExpression.EVERY_MINUTE)
+  @LogMethod()
   async handleInactiveVouchers() {
     const context = `${VoucherScheduler.name}.${this.handleInactiveVouchers.name}`;
 

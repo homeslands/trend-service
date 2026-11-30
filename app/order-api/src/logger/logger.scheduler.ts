@@ -5,6 +5,7 @@ import { Logger } from './logger.entity';
 import { Repository } from 'typeorm';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import moment from 'moment';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class LoggerScheduler {
@@ -16,6 +17,7 @@ export class LoggerScheduler {
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_11PM)
+  @LogMethod()
   async handleDeleteLogs() {
     const context = `${LoggerScheduler.name}.${this.handleDeleteLogs.name}`;
     const dateOfLastWeek = moment().subtract(1, 'weeks').toDate();

@@ -44,6 +44,7 @@ export class AccumulatedPointController {
   @Get('user/:slug/points')
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Manager,
     RoleEnum.Admin,
     RoleEnum.SuperAdmin,
@@ -141,6 +142,7 @@ export class AccumulatedPointController {
   @Get('user/:slug/history')
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Manager,
     RoleEnum.Admin,
     RoleEnum.SuperAdmin,

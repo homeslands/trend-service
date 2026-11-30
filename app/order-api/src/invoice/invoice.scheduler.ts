@@ -5,6 +5,7 @@ import { Invoice } from './invoice.entity';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { QrCodeService } from 'src/qr-code/qr-code.service';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class InvoiceScheduler {
@@ -16,6 +17,7 @@ export class InvoiceScheduler {
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_1AM)
+  @LogMethod()
   async updateQrCode() {
     const context = `${InvoiceScheduler.name}.${this.updateQrCode.name}`;
     this.logger.log('Updating QR code for invoices', context);

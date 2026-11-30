@@ -50,7 +50,10 @@ import { Payment } from 'src/payment/entity/payment.entity';
 import { CashStrategy } from 'src/payment/strategy/cash.strategy';
 import { PaymentException } from 'src/payment/payment.exception';
 import { PaymentValidation } from 'src/payment/payment.validation';
-import { PaymentUtils } from 'src/payment/payment.utils';
+import {
+  isPaymentMethodAllowedForRole,
+  PaymentUtils,
+} from 'src/payment/payment.utils';
 import { checkUserRequirement } from 'src/auth/auth.utils';
 import { UserActiveChecker } from 'src/external-services/shared-user-service/user-active.checker';
 import { CoinPolicyException } from '../coin-policy/coin-policy.exception';
@@ -83,8 +86,10 @@ const fullNameOf = (identity: SharedUserLookupResponse): string =>
 
 /** Ten + SDT chep vao cot snapshot cua don the / nguoi nhan (buoc 5.3). */
 type IdentitySnapshot = { name: string; phone: string };
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 
 @Injectable()
+@LogAllMethods()
 export class CardOrderService {
   constructor(
     @InjectRepository(CardOrder)
@@ -366,8 +371,27 @@ export class CardOrderService {
     return this.mapper.map(cardOrder, CardOrder, CardOrderResponseDto);
   }
 
-  async initiatePaymentAdmin(payload: InitiateCardOrderPaymentAdminDto) {
+  async initiatePaymentAdmin(
+    payload: InitiateCardOrderPaymentAdminDto,
+    currentUser: CurrentUserDto,
+  ) {
     const context = `${CardOrderService.name}.${this.initiatePayment.name}`;
+
+    // Check the caller's role from the token, not the cashierSlug in the body
+    if (
+      !isPaymentMethodAllowedForRole(
+        currentUser.scope?.role,
+        payload.paymentMethod,
+      )
+    ) {
+      this.logger.warn(
+        `Role ${currentUser.scope?.role} is not allowed to pay card order with ${payload.paymentMethod}`,
+        context,
+      );
+      throw new PaymentException(
+        PaymentValidation.ROLE_NOT_ALLOWED_TO_INITIATE_PAYMENT,
+      );
+    }
 
     const cashier = await this.userRepository.findOne({
       where: { slug: payload.cashierSlug },

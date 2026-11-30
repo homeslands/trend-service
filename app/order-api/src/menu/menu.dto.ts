@@ -1,7 +1,22 @@
 import { AutoMap } from '@automapper/classes';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsNotEmpty, IsOptional } from 'class-validator';
-import { INVALID_DATE } from './menu.validation';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsBoolean,
+  IsDate,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+} from 'class-validator';
+import {
+  INVALID_CLONE_MENU_OPTION,
+  INVALID_DATE,
+  INVALID_SOURCE_MENU_SLUG,
+  INVALID_TARGET_DATES,
+} from './menu.validation';
+import { MAX_CLONE_MENU_DATES } from './menu.constants';
 import { Transform, Type } from 'class-transformer';
 import { MenuItemResponseDto } from 'src/menu-item/menu-item.dto';
 import { INVALID_BRANCH_SLUG } from 'src/branch/branch.validation';
@@ -32,6 +47,49 @@ export class CreateMenuDto {
 }
 
 export class UpdateMenuDto extends CreateMenuDto {}
+
+export class CloneMenuRequestDto {
+  @ApiProperty({
+    description: 'The target dates of cloned menus',
+    example: ['2024-12-21', '2024-12-22'],
+    type: [String],
+  })
+  @IsArray({ message: INVALID_TARGET_DATES })
+  @ArrayNotEmpty({ message: INVALID_TARGET_DATES })
+  @ArrayMaxSize(MAX_CLONE_MENU_DATES, { message: INVALID_TARGET_DATES })
+  @Type(() => Date)
+  @IsDate({ each: true, message: INVALID_TARGET_DATES })
+  dates: Date[];
+
+  @ApiProperty({
+    description: 'Clone as template menus',
+    default: false,
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean({ message: INVALID_CLONE_MENU_OPTION })
+  isTemplate?: boolean;
+
+  @ApiProperty({
+    description:
+      'Replace menu items of the existing menu at target dates instead of rejecting',
+    default: false,
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean({ message: INVALID_CLONE_MENU_OPTION })
+  overwrite?: boolean;
+}
+
+export class CopyMenuItemsRequestDto {
+  @ApiProperty({
+    description: 'The slug of the menu to copy menu items from',
+    example: 'menu-slug',
+  })
+  @IsNotEmpty({ message: INVALID_SOURCE_MENU_SLUG })
+  @IsString({ message: INVALID_SOURCE_MENU_SLUG })
+  sourceMenuSlug: string;
+}
 
 export class GetAllMenuQueryRequestDto extends BaseQueryDto {
   @AutoMap()

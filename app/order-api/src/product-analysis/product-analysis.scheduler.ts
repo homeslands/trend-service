@@ -26,6 +26,8 @@ import { DistributeLockJobKey, QueueRegisterKey } from 'src/app/app.constants';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import Redlock from 'redlock';
+import { guardOrphanRejections } from 'src/helper';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class ProductAnalysisScheduler {
@@ -49,9 +51,12 @@ export class ProductAnalysisScheduler {
   @Timeout(5000)
   async initProductAnalysis() {
     const context = `${ProductAnalysisScheduler.name}.${this.initProductAnalysis.name}`;
-    const hasProductAnalysis = await this.productAnalysisRepository.find({});
+    // `find({})` nap CA bang product_analysis - bang nay lon nhat trong nhom
+    // bao cao, mot dong cho moi san pham moi chi nhanh moi ngay - chi de biet
+    // no co rong hay khong, 5s sau moi lan boot tren moi replica.
+    const hasProductAnalysis = await this.productAnalysisRepository.exists();
 
-    if (!_.isEmpty(hasProductAnalysis)) {
+    if (hasProductAnalysis) {
       this.logger.log(`Product analysis existed`, context);
       return;
     }
@@ -146,6 +151,7 @@ export class ProductAnalysisScheduler {
   }
 
   @Cron(CronExpression.EVERY_DAY_AT_1AM)
+  @LogMethod()
   async refreshProductAnalysis() {
     const context = `${ProductAnalysisScheduler.name}.${this.refreshProductAnalysis.name}`;
 
@@ -273,6 +279,8 @@ export class ProductAnalysisScheduler {
               }
             },
           );
+          // Khong de promise nao mo coi trong khoang cho Promise.all ben duoi.
+          guardOrphanRejections(productAnalysesByProductPromise);
           const productAnalysesByProduct = await Promise.all(
             productAnalysesByProductPromise,
           );
@@ -285,6 +293,8 @@ export class ProductAnalysisScheduler {
           return productAnalysesByProduct;
         },
       );
+      // Khong de promise nao mo coi trong khoang cho Promise.all ben duoi.
+      guardOrphanRejections(productAnalysesPromise);
 
       // Insert
       const queryRunner = this.dataSource.createQueryRunner();

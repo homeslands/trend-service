@@ -8,6 +8,8 @@ import { MailService } from 'src/mail/mail.service';
 import { NotificationUtils } from 'src/notification/notification.utils';
 import { OrderStatus } from 'src/order/order.constants';
 import { Order } from 'src/order/order.entity';
+import { PointPaymentQr } from 'src/qr-payment/entity/point-payment-qr.entity';
+import { PointPaymentQrStatus } from 'src/qr-payment/qr-payment.constants';
 import { OrderUtils } from 'src/order/order.utils';
 import { PaymentMethod, PaymentStatus } from 'src/payment/payment.constants';
 import { IsNull, Repository } from 'typeorm';
@@ -162,8 +164,20 @@ export class JobService {
         // luot doc-sau-tru). Khoa `trend:<orderSlug>:debit`: job.recovery chay
         // lai sau khi da tru => `replayed`, khong tru lan hai (dong lo BE-22 /
         // chet giua chung cua 7.5). Hong => nem => don PENDING (QD6).
+        // Point payment QR deducts the payer's balance when the QR is paid
+        const isPaidByPointPaymentQr =
+          order.payment?.paymentMethod === PaymentMethod.POINT &&
+          (await this.orderRepository.manager.exists(PointPaymentQr, {
+            where: {
+              payment: { id: order.payment.id },
+              status: PointPaymentQrStatus.COMPLETED,
+            },
+          }));
         let debitKey: string | null = null;
-        if (order.payment?.paymentMethod === PaymentMethod.POINT) {
+        if (
+          order.payment?.paymentMethod === PaymentMethod.POINT &&
+          !isPaidByPointPaymentQr
+        ) {
           // `sharedUserId`, KHONG phai `slug` ("SOT 1" cua dot ra 12/09/2026).
           debitKey = await this.debitXuForOrder(
             order,

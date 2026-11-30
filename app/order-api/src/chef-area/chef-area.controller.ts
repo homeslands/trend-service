@@ -75,6 +75,7 @@ export class ChefAreaController {
   })
   @HasRoles(
     RoleEnum.Staff,
+    RoleEnum.Waiter,
     RoleEnum.Chef,
     RoleEnum.Manager,
     RoleEnum.Admin,

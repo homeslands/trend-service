@@ -21,6 +21,7 @@ import {
   PaymentAction,
   PaymentMethod,
   PaymentStatus,
+  PointPaymentType,
 } from './payment.constants';
 import {
   ACBResponseDto,
@@ -39,7 +40,7 @@ import { PdfService } from 'src/pdf/pdf.service';
 import { RoleEnum } from 'src/role/role.enum';
 import { UserUtils } from 'src/user/user.utils';
 import { CurrentUserDto } from 'src/user/user.dto';
-import { PaymentUtils } from './payment.utils';
+import { isPaymentMethodAllowedForRole, PaymentUtils } from './payment.utils';
 import { TransactionManagerService } from 'src/db/transaction-manager.service';
 import { PointStrategy } from './strategy/point.strategy';
 import { VoucherUtils } from 'src/voucher/voucher.utils';
@@ -67,8 +68,10 @@ import { PrinterUtils } from 'src/printer/printer.utils';
 import { QrPaymentService } from 'src/qr-payment/qr-payment.service';
 import { User } from 'src/user/user.entity';
 import { isDefaultCustomer } from 'src/user/user.constant';
+import { LogAllMethods } from 'src/helper/log-method.decorator';
 
 @Injectable()
+@LogAllMethods()
 export class PaymentService {
   constructor(
     @InjectRepository(Payment)
@@ -215,6 +218,23 @@ export class PaymentService {
       where: { id: currentUser.userId ?? IsNull() },
       relations: ['role'],
     });
+
+    // Reject before anything touches the order (e.g. removing an expired voucher)
+    if (
+      !isPaymentMethodAllowedForRole(
+        user.role?.name,
+        createPaymentDto.paymentMethod,
+      )
+    ) {
+      this.logger.warn(
+        `Role ${user.role?.name} is not allowed to pay with ${createPaymentDto.paymentMethod}`,
+        context,
+      );
+      throw new PaymentException(
+        PaymentValidation.ROLE_NOT_ALLOWED_TO_INITIATE_PAYMENT,
+      );
+    }
+
     // get order
     const order = await this.orderUtils.getOrder({
       where: { slug: createPaymentDto.orderSlug },
@@ -262,6 +282,12 @@ export class PaymentService {
         'Order is not pending',
       );
     }
+
+    // Current payment may be paid by point payment QR while order is still
+    // pending (job not run yet): abort before creating a new payment
+    await this.qrPaymentService.validatePaymentNotPaidByPointPaymentQr(
+      order.payment,
+    );
 
     if (order.voucher) {
       const isVoucherTimeValid = await this.voucherUtils.isVoucherTimeValid(
@@ -345,6 +371,13 @@ export class PaymentService {
           payment = await this.bankTransferStrategy.process(order);
           break;
         case PaymentMethod.POINT:
+          if (createPaymentDto.pointPaymentType === PointPaymentType.QR) {
+            // Generate a QR for any customer to scan and pay with their points
+            this.validateExistingPointPaymentQr(order, context);
+            payment = await this.qrPaymentService.createPointPaymentQr(order);
+            break;
+          }
+          // Pay with owner balance (throws INSUFFICIENT_BALANCE)
           payment = await this.pointStategy.process(order);
           break;
         default:
@@ -355,6 +388,7 @@ export class PaymentService {
       }
     } else if (
       user.role?.name === RoleEnum.Staff ||
+      user.role?.name === RoleEnum.Waiter ||
       user.role?.name === RoleEnum.Manager ||
       user.role?.name === RoleEnum.Admin ||
       user.role?.name === RoleEnum.SuperAdmin
@@ -391,6 +425,14 @@ export class PaymentService {
           payment = await this.cashStrategy.process(order);
           break;
         case PaymentMethod.POINT: {
+          if (createPaymentDto.pointPaymentType === PointPaymentType.QR) {
+            // Point payment QR flow: generate a QR so any customer can scan
+            // it and pay this order with their own points.
+            this.validateExistingPointPaymentQr(order, context);
+            payment = await this.qrPaymentService.createPointPaymentQr(order);
+            break;
+          }
+
           if (createPaymentDto.qrToken) {
             // QR scan flow: delegate QR authentication to QrPaymentService.
             // QrPaymentService.verify only checks token / idempotency / owner /
@@ -480,8 +522,10 @@ export class PaymentService {
 
     if (
       payment.paymentMethod === PaymentMethod.CASH ||
-      payment.paymentMethod === PaymentMethod.POINT ||
-      payment.paymentMethod === PaymentMethod.CREDIT_CARD
+      payment.paymentMethod === PaymentMethod.CREDIT_CARD ||
+      // Point payment via QR stays pending until a customer scans and pays
+      (payment.paymentMethod === PaymentMethod.POINT &&
+        payment.statusCode === PaymentStatus.COMPLETED)
     ) {
       // Update order status
       this.eventEmitter.emit(PaymentAction.PAYMENT_PAID, { orderId: order.id });
@@ -499,6 +543,26 @@ export class PaymentService {
     }
 
     return this.mapper.map(payment, Payment, PaymentResponseDto);
+  }
+
+  /**
+   * Point payment QR is static (stored in DB like bank transfer QR).
+   * Do not generate a new one while the current QR of the order is still payable.
+   */
+  private validateExistingPointPaymentQr(order: Order, context: string) {
+    if (
+      order.payment?.paymentMethod === PaymentMethod.POINT &&
+      order.payment?.statusCode === PaymentStatus.PENDING &&
+      order.payment?.qrCode &&
+      order.subtotal === order.payment.amount
+    ) {
+      this.logger.warn(
+        `Order ${order.slug} already has a point payment QR`,
+        null,
+        context,
+      );
+      throw new PaymentException(PaymentValidation.ORDER_ALREADY_HAS_PAYMENT);
+    }
   }
 
   async initiatePublic(

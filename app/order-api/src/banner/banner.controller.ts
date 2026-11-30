@@ -185,7 +185,13 @@ export class BannerController {
   // @Public()
   @HasRoles(RoleEnum.Manager, RoleEnum.Admin, RoleEnum.SuperAdmin)
   @HttpCode(HttpStatus.OK)
-  @HasRoles(RoleEnum.Manager, RoleEnum.Admin, RoleEnum.Chef, RoleEnum.Staff)
+  @HasRoles(
+    RoleEnum.Manager,
+    RoleEnum.Admin,
+    RoleEnum.Chef,
+    RoleEnum.Staff,
+    RoleEnum.Waiter,
+  )
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {

@@ -11,6 +11,7 @@ import { OrderStatus } from 'src/order/order.constants';
 import { Order } from 'src/order/order.entity';
 import { OrderItem } from 'src/order-item/order-item.entity';
 import { TrackingOrderItem } from 'src/tracking-order-item/tracking-order-item.entity';
+import { LogMethod } from 'src/helper/log-method.decorator';
 
 @Injectable()
 export class TrackingScheduler {
@@ -35,6 +36,7 @@ export class TrackingScheduler {
   @Cron(CronExpression.EVERY_5_SECONDS, {
     name: TrackingCronEnum.UPDATE_STATUS_TRACKING,
   })
+  @LogMethod()
   async UpdateStatusTracking() {
     const context = `${TrackingScheduler.name}.${this.UpdateStatusTracking.name}`;
     const trackings = await this.trackingRepository.find({
